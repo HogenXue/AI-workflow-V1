@@ -67,4 +67,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Humanizer
+
+`skills/humanizer/` 包含 Humanizer 4.0.0 的 `SKILL.md`、`agents/openai.yaml` 和 `LICENSE`。
+三个文件均来自同一上游提交，按 MIT 许可证随 Skill 目录分发。
+[blader/humanizer @ a32f244](https://github.com/blader/humanizer/tree/a32f24407364c74c812b43c15926d638bee1e072)
+
 本说明不为 AI-workflow-V1 仓库中的其他内容指定、变更或推断许可证。

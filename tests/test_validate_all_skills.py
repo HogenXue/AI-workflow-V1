@@ -413,6 +413,7 @@ class ManifestTests(unittest.TestCase):
                 "codebase-design",
                 "resolving-merge-conflicts",
                 "setup-matt-pocock-skills",
+                "humanizer",
             ],
         )
 

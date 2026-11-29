@@ -1,6 +1,6 @@
 # AI-workflow-V1
 
-可安装的 AI 协作 Skill 包：20 个独立 Skill、Trellis 兼容的全局 AGENTS 模板，以及共享默认配置（`config/`）。
+本包提供 21 个可安装的 AI 协作 Skill、Trellis 兼容的全局 AGENTS 模板，以及共享默认配置（`config/`）。
 
 GitHub：[HogenXue/AI-workflow-V1](https://github.com/HogenXue/AI-workflow-V1)
 
@@ -8,11 +8,11 @@ GitHub：[HogenXue/AI-workflow-V1](https://github.com/HogenXue/AI-workflow-V1)
 
 | 组件            | 说明                                                                         |
 | ------------- | -------------------------------------------------------------------------- |
-| **Skills**    | AIHero 主流程与配套技能，以及 Memory/GitNexus；20 项安装清单以 `manifest.yaml` 为准 |
+| **Skills**    | AIHero 主流程与配套技能，以及 Memory、GitNexus 和用于文字润色的 Humanizer。安装清单见 `manifest.yaml` |
 | **AGENTS 模板** | [AGENTS.global.md](agents/AGENTS.global.md)：跨项目通用规则；[AGENTS.project.md](agents/AGENTS.project.md)：项目补充规则；[AGENTS-egm.md](agents/AGENTS-egm.md)：EGM 项目补充规则 |
 | **config/**   | 默认配置和有效配置运行时；项目可用 `hogen-codex.yaml` 覆盖                         |
 
-Trellis 是任务、工件、状态和最终质量门的唯一所有者。本包安装经过 Trellis 适配的 AIHero 独立技能；同一需求不重复访谈、建规格或审查。记忆由 `memory` 对接 Recallium/Mem0，代码分析按需使用 GitNexus/Graphify；Graphify 单独安装，不在 20 项 manifest 中。
+Trellis 是任务、工件、状态和最终质量门的唯一所有者。本包安装经过 Trellis 适配的 AIHero 独立技能；同一需求不重复访谈、建规格或审查。记忆由 `memory` 对接 Recallium/Mem0，代码分析按需使用 GitNexus/Graphify。Graphify 通过独立组件安装。
 
 | 阶段/目的 | 可安装入口 | 产物与边界 |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ Trellis 是任务、工件、状态和最终质量门的唯一所有者。本包
 | 会话交接 | `handoff` | 既有 Task/Journal 与工件指针 |
 | 既有专项能力 | `grill-me`、`diagnosing-bugs`、`codebase-design`、`resolving-merge-conflicts` | 无状态 Grill 仍显式调用，其他能力服务当前任务 |
 
-所有完整宿主安装和 `skills` 组件从同一 manifest 分发。完整安装还更新全局规则；单独安装 `skills` 不更新规则，需另行安装 `agents` 或宿主规则。新增技能内置 Trellis 适配，无需将本仓库 `.trellis/` 或 `.claude/` 复制到其他项目；项目原生文件仍由项目管理。固定上游来源见 [归属说明](THIRD_PARTY_NOTICES.md) 和 `skills/aihero-provenance.json`。
+所有完整宿主安装和 `skills` 组件从同一 manifest 分发。完整安装还更新全局规则；单独安装 `skills` 不更新规则，需另行安装 `agents` 或宿主规则。AIHero 工程技能内置 Trellis 适配，无需将本仓库 `.trellis/` 或 `.claude/` 复制到其他项目；项目原生文件仍由项目管理。固定上游来源见 [归属说明](THIRD_PARTY_NOTICES.md) 和 `skills/aihero-provenance.json`。
 
 `agents/` 内的文件是分发模板，不按这些文件名自动加载。Codex 实际指导按全局 home 到项目目录分层，近目录指导覆盖较早指导，同目录 override 优先且不会与普通 AGENTS 同时加载。更新模板后需明确安装并启动新会话核对有效来源；已有 override 可能仍是所选来源，安装器不会擅自删除它。项目模板只增补本地差异，放在 Trellis 管理区之外。[OpenAI 官方加载说明](https://learn.chatgpt.com/docs/agent-configuration/agents-md)
 
@@ -315,6 +315,7 @@ bash scripts/install.sh config --copy --replace --target ~/.agents/config
     ├── codebase-design/
     ├── resolving-merge-conflicts/
     ├── setup-matt-pocock-skills/
+    ├── humanizer/
     └── graphify/              # 仅执行 graphify 组件后存在
 ```
 

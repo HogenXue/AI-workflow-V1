@@ -17,7 +17,10 @@ NEW_SKILLS = (
     "grill-with-docs", "to-spec", "to-tickets", "implement", "code-review", "wayfinder",
     "grilling", "domain-modeling", "research", "prototype", "handoff",
 )
-CURRENT_SKILLS = ("memory", "gitnexus", "grill-me", "tdd", "diagnosing-bugs", "codebase-design", "resolving-merge-conflicts", "retro", "setup-matt-pocock-skills")
+CURRENT_SKILLS = (
+    "memory", "gitnexus", "grill-me", "tdd", "diagnosing-bugs", "codebase-design",
+    "resolving-merge-conflicts", "retro", "setup-matt-pocock-skills", "humanizer",
+)
 RESTORED = ("grill-with-docs", "grilling", "domain-modeling")
 
 
@@ -55,7 +58,7 @@ class AiheroInstallContract:
         result = self.install("--copy")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual({p.name for p in self.target.iterdir()}, set(CURRENT_SKILLS + NEW_SKILLS))
-        for name in NEW_SKILLS:
+        for name in (*NEW_SKILLS, "humanizer"):
             with self.subTest(skill=name):
                 for relative in ("SKILL.md", "agents/openai.yaml", "LICENSE"):
                     self.assertEqual((self.target / name / relative).read_bytes(), (ROOT / "skills" / name / relative).read_bytes())

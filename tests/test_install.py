@@ -20,6 +20,7 @@ SKILLS = (
     "resolving-merge-conflicts",
     "retro",
     "setup-matt-pocock-skills",
+    "humanizer",
 )
 
 
@@ -62,7 +63,7 @@ class ComponentInstallTests(unittest.TestCase):
         result = self.run_component("skills", "--dry-run", "--target", str(self.skills_target))
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        for name in ("memory", "grill-me", "tdd"):
+        for name in ("memory", "grill-me", "tdd", "humanizer"):
             self.assert_bash_target(result.stdout, f"DRY-RUN: copy {name} -> ", self.skills_target / name)
         self.assertNotIn("DRY-RUN: copy review", result.stdout)
         self.assertFalse(self.skills_target.exists())
