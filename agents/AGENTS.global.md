@@ -72,6 +72,8 @@ Skill 不得创建与 Trellis 平行的任务生命周期。每个动作选择�
 
 Recallium/Mem0/Memory 提供长期上下文，不替代 PRD、Design、Task 或 Journal。项目要求 Recallium 时，会话开始调用 `get_rules`，修改前/历史问题调用 `search_memories`；实现验证后 `store_memory` 保存稳定决定、经验和真实验证状态，并关联 `related_files`。后端不可用时说明，不虚报检索/保存；完成说明报告记忆是否保存，未保存时建议恢复后保存。Codex 宿主 memories 与外部后端分别按实际可用能力使用。
 
+Codex 默认沿用当前聊天选定的工作目录。遇到未提交改动时，先缩小操作范围并保留已有修改。通过 Git 命令或宿主工具创建额外工作树，或将聊天移交到新工作树，须有用户明确授权。
+
 未获对应明确授权，不执行 commit、push、merge/rebase、PR 发布、分支删除或其他破坏性 Git 操作。检查通过或任务验收完成不自动授予 Git/归档授权；保留无关 dirty work。归档前依原生任务验收和有效证据收口。
 
 不自动修改真实全局 `config.toml`、MCP、插件、hooks、权限或模型设置；只执行当前授权的增量变化。本包维护源在 `agents/` 与 `skills/`，经明确安装才同步宿主；不直接编辑真实用户级 `.codex/AGENTS.md`。不得声称未运行的安装、测试、工具或 Git 动作已完成。
