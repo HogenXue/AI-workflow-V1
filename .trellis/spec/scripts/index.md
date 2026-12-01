@@ -7,9 +7,9 @@
 ## Overview
 
 This layer covers the AI-workflow installer surface: interactive `install.sh` / `install.ps1`,
-Codex/Cursor/Claude/MiniMax Code/WorkBuddy profile pairing, MCP merge, and explicit project-root rules. Load these specs before
+Codex/Cursor/Claude/MiniMax Code/WorkBuddy/Antigravity profile pairing, MCP merge, and explicit project-root rules. Load these specs before
 changing installer scripts, merge helpers, or packaged templates under `trellis/codex/` /
-`trellis/cursor/` / `trellis/claude/` / `trellis/minimax/` / `trellis/workbuddy/`.
+`trellis/cursor/` / `trellis/claude/` / `trellis/minimax/` / `trellis/workbuddy/` / `trellis/antigravity/`.
 
 **Dual implementation**: bash (`install*.sh`) is the macOS/Linux entry; PowerShell 7+ (`pwsh`,
 `install*.ps1` + `install.cmd`) is the Windows-native peer. Behavioral contracts are shared; when a

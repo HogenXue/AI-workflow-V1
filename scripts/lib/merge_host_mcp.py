@@ -483,6 +483,7 @@ def merge_json_mcp_servers(
     host_label: str,
 ) -> int:
     """Merge managed servers into a host's JSON mcpServers object."""
+    url_key = "serverUrl" if host_label == "Antigravity" else "url"
     raw = read_text(target).strip()
     data = parse_json(raw, allow_jsonc=host_label == "WorkBuddy") if raw else {"mcpServers": {}}
     if not isinstance(data, dict):
@@ -502,8 +503,8 @@ def merge_json_mcp_servers(
             raise ValueError(f"MCP fragment entry {name} must be an object")
         entry = dict(servers[name])
         existing_entry = data["mcpServers"].get(name)
-        current_url = existing_entry.get("url") if isinstance(existing_entry, dict) else None
-        replacement_url = entry.get("url")
+        current_url = (existing_entry.get(url_key) or existing_entry.get("url")) if isinstance(existing_entry, dict) else None
+        replacement_url = entry.get(url_key)
         if name == "mem0" and mem0_url:
             replacement_url = mem0_url
         interactive_url_replaced = False
@@ -521,8 +522,8 @@ def merge_json_mcp_servers(
                 mem0_url = replacement_url
         if name == "mem0":
             if mem0_url:
-                entry["url"] = mem0_url
-            url = entry.get("url", "")
+                entry[url_key] = mem0_url
+            url = entry.get(url_key, "")
             if url == "__MEM0_URL__":
                 if not mem0_url and interactive and not current_url:
                     if prompt_yes_no(f"Add {host_label} mem0 URL now?"):
@@ -530,9 +531,9 @@ def merge_json_mcp_servers(
                 if not mem0_url:
                     print("SKIP: mcpServers.mem0 (pass --mem0-url or answer TTY prompt)")
                     continue
-                entry["url"] = mem0_url
-        if "url" in entry:
-            validate_mcp_url(entry["url"], f"mcpServers.{name}")
+                entry[url_key] = mem0_url
+        if url_key in entry:
+            validate_mcp_url(entry[url_key], f"mcpServers.{name}")
         exists = name in data["mcpServers"]
         if exists and not interactive_url_replaced and policy == "keep":
             print(f"KEEP: mcpServers.{name}")
@@ -541,7 +542,7 @@ def merge_json_mcp_servers(
             print(f"CONFLICT: mcpServers.{name} (use --mcp-keep or --mcp-overwrite)", file=sys.stderr)
             return 2
         if interactive_url_replaced and replacement_url is not None:
-            entry["url"] = replacement_url
+            entry[url_key] = replacement_url
             validate_mcp_url(replacement_url, f"mcpServers.{name}")
         data["mcpServers"][name] = merged_server_entry(
             existing_entry if isinstance(existing_entry, dict) else None, entry
@@ -578,7 +579,7 @@ def merge_cursor_json(
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--host", choices=("codex", "cursor", "claude", "minimax", "workbuddy"), required=True
+        "--host", choices=("codex", "cursor", "claude", "minimax", "workbuddy", "antigravity"), required=True
     )
     parser.add_argument("--target", required=True)
     parser.add_argument("--fragments", required=True)
@@ -599,6 +600,7 @@ def main() -> int:
             "claude": "Claude",
             "minimax": "MiniMax Code",
             "workbuddy": "WorkBuddy",
+            "antigravity": "Antigravity",
         }[args.host]
         return merge_json_mcp_servers(
             target,

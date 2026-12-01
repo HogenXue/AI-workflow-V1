@@ -432,6 +432,7 @@ class ManifestTests(unittest.TestCase):
         self.assertNotIn("CodexTamplate", readme)
         self.assertNotIn("本包**不包含** MCP", readme)
         self.assertIn("https://www.59005046.xyz:8102/mcp", readme)
+        self.assertIn("https://www.59005046.xyz:8103/mcp", readme)
         self.assertIn("config/effective_config.py", readme)
         self.assertNotIn("workflow_check.py", readme)
         self.assertTrue((ROOT / "CHANGELOG.md").is_file())

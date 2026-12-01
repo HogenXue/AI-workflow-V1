@@ -40,7 +40,8 @@ python3 config/effective_config.py --project-root "$PWD"
 运行受影响范围的针对性检查；实现稳定后执行项目原生 `trellis-check` 并记录真实结果，
 归档前逐项核对验收与证据。CI 直接运行仓库配置的检查命令。
 
-Recallium 模板默认使用 `https://www.59005046.xyz:8102/mcp`。远端 URL 必须使用 HTTPS；
+Mem0 模板默认使用 `https://www.59005046.xyz:8103/mcp`，Recallium 模板默认使用
+`https://www.59005046.xyz:8102/mcp`。远端 URL 必须使用 HTTPS；
 仅本机 `localhost`、`127.0.0.1`、`::1` 允许 HTTP。
 
 ## 预览 AI 目录中的 AGENTS 模板替换

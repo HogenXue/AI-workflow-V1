@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 
 function Show-Usage {
     [Console]::Error.WriteLine(
-        'Usage: install-agents.ps1 [--dry-run|--apply] [--agents-home PATH] [--document-name NAME] [--no-hooks-feature] [--backup-dir PATH]'
+        'Usage: install-agents.ps1 [--dry-run|--apply] [--agents-home PATH] [--document-name NAME] [--no-hooks-feature] [--rule-format plain|antigravity] [--backup-dir PATH]'
     )
 }
 
@@ -36,6 +36,7 @@ $agentsHome = if (-not [string]::IsNullOrEmpty($env:CODEX_HOME)) {
     Join-Path $installHome '.codex'
 }
 $documentName = 'AGENTS.md'
+$ruleFormat = 'plain'
 $noHooksFeature = 0
 $backupDir = ''
 $mode = 'dry-run'
@@ -89,6 +90,13 @@ while ($i -lt $argv.Count) {
             $i++
         }
         '--no-hooks-feature' { $noHooksFeature = 1 }
+        '--rule-format' {
+            if (($i + 1) -ge $argv.Count -or $argv[$i + 1] -notin @('plain', 'antigravity')) {
+                Fail-Usage '--rule-format requires plain or antigravity'
+            }
+            $i++
+            $ruleFormat = $argv[$i]
+        }
         { $_ -in '--help', '-h' } {
             Show-Usage
             exit 0
@@ -161,7 +169,15 @@ if (Test-InstallLibExistsOrLink -Path $targetFile) {
 }
 
 try {
-    Copy-Item -LiteralPath $sourceFile -Destination $targetFile -Force -ErrorAction Stop
+    if ($ruleFormat -eq 'antigravity') {
+        $rulePython = Get-Command python,python3 -ErrorAction SilentlyContinue |
+            Where-Object { $_.CommandType -ne 'Alias' } | Select-Object -First 1
+        if (-not $rulePython) { throw 'Python is required to render Antigravity rules' }
+        & $rulePython.Source (Join-Path $scriptDir 'lib/render_agent_rules.py') $sourceFile $targetFile
+        if ($LASTEXITCODE -ne 0) { throw 'Antigravity rule rendering failed' }
+    } else {
+        Copy-Item -LiteralPath $sourceFile -Destination $targetFile -Force -ErrorAction Stop
+    }
 } catch {
     if ($agentsBackupAvailable) {
         $null = Install-LibRestoreBackup -Backup $agentsBackupPath -Destination $targetFile

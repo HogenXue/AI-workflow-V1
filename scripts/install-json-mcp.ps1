@@ -1,4 +1,4 @@
-# Shared user-level JSON MCP driver. PowerShell 7+.
+# Shared user-level JSON MCP driver for MiniMax, WorkBuddy and Antigravity. PowerShell 7+.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/install-lib.ps1"
@@ -16,6 +16,10 @@ switch ($hostName) {
     'workbuddy' {
         $hostHome = if ($env:CODEBUDDY_CONFIG_DIR) { $env:CODEBUDDY_CONFIG_DIR }
                     else { Join-Path $installHome '.codebuddy' }
+    }
+    'antigravity' {
+        $hostHome = if ($env:ANTIGRAVITY_HOME) { $env:ANTIGRAVITY_HOME }
+                    else { Join-Path $installHome '.gemini/config' }
     }
     default { [Console]::Error.WriteLine("ERROR: unsupported JSON MCP host: $hostName"); exit 2 }
 }
@@ -46,7 +50,7 @@ for ($i = 1; $i -lt $argv.Count; $i++) {
         '--mcp-overwrite' { $policy = 'overwrite' }
         '--interactive' { $interactive = $true }
         { $_ -in @('--replace', '--skip-project') } { }
-        { $_ -in @('--minimax-home', '--workbuddy-home', '--mcp-file', '--backup-dir', '--mem0-url', '--project-root') } {
+        { $_ -in @('--minimax-home', '--workbuddy-home', '--antigravity-home', '--mcp-file', '--backup-dir', '--mem0-url', '--project-root') } {
             if ($i + 1 -ge $argv.Count -or [string]::IsNullOrEmpty([string]$argv[$i + 1]) -or ([string]$argv[$i + 1]).StartsWith('--')) {
                 Fail-Usage "$option requires a value"
             }
@@ -66,7 +70,9 @@ for ($i = 1; $i -lt $argv.Count; $i++) {
     }
 }
 if (-not $mcpFile) {
-    if ($hostName -eq 'minimax') {
+    if ($hostName -eq 'antigravity') {
+        $mcpFile = Join-Path $hostHome 'mcp_config.json'
+    } elseif ($hostName -eq 'minimax') {
         $mcpFile = Join-Path $hostHome 'mcp.json'
         $nested = Join-Path $hostHome 'mcp/mcp.json'
         if (-not (Test-InstallLibExistsOrLink -Path $mcpFile) -and (Test-InstallLibExistsOrLink -Path $nested)) { $mcpFile = $nested }

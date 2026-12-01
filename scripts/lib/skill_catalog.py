@@ -168,11 +168,14 @@ def host_roots(home: Path, host: str) -> list[Path]:
     codex = Path(os.environ.get("CODEX_HOME", str(home / ".codex"))) if real_home else home / ".codex"
     minimax = Path(os.environ.get("MINIMAX_DATA_DIR") or os.environ.get("MAVIS_DATA_DIR") or home / ".minimax") if real_home else home / ".minimax"
     buddy = Path(os.environ.get("CODEBUDDY_CONFIG_DIR") or home / ".codebuddy") if real_home else home / ".codebuddy"
+    antigravity = Path(os.environ.get("ANTIGRAVITY_HOME") or home / ".gemini/config") if real_home else home / ".gemini/config"
     roots = {"codex": [home / ".agents/skills", codex / "skills"],
              "cursor": [home / ".agents/skills", home / ".cursor/skills", home / ".claude/skills", codex / "skills"],
              "claude": [home / ".claude/skills"],
              "minimax": [minimax / "skills", home / ".claude/skills", codex / "skills", home / ".agents/skills"],
-             "workbuddy": [buddy / "skills"]}
+             "workbuddy": [buddy / "skills"],
+             "antigravity": [antigravity / "skills", home / ".gemini/skills",
+                             home / ".gemini/antigravity-cli/skills", home / ".gemini/antigravity/skills"]}
     return list(dict.fromkeys(roots[host]))
 
 
@@ -196,7 +199,7 @@ def audit(root: Path, home: Path, hosts: list[str]) -> dict:
                 result["drift"].append({"host": host, "name": entry["name"], "path": entry["path"]})
         for name, group in groups.items():
             if len(group) > 1:
-                key = "conflicts" if host == "codex" or len({e["fingerprint"] for e in group}) > 1 or len({e["root"] for e in group}) < len(group) else "equivalent_copies"
+                key = "conflicts" if host in ("codex", "antigravity") or len({e["fingerprint"] for e in group}) > 1 or len({e["root"] for e in group}) < len(group) else "equivalent_copies"
                 result[key].append({"host": host, "name": name, "paths": [e["path"] for e in group]})
         result["hosts"][host] = {"roots": [str(p) for p in host_roots(home, host)], "managed_identities": sorted(groups), "missing": sorted(names - set(groups))}
     return result
@@ -211,7 +214,7 @@ def main() -> int:
     parser.add_argument("--other-root", type=Path)
     parser.add_argument("--allow-other-root-prune", action="store_true")
     parser.add_argument("--home", type=Path, default=Path.home())
-    parser.add_argument("--host", choices=("all", "codex", "cursor", "claude", "minimax", "workbuddy"), action="append")
+    parser.add_argument("--host", choices=("all", "codex", "cursor", "claude", "minimax", "workbuddy", "antigravity"), action="append")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--require-current", action="store_true", help="also fail when installed managed payloads differ from this package")
     parser.add_argument("--require-complete", action="store_true", help="also fail if the selected host cannot discover every packaged Skill")
@@ -228,7 +231,7 @@ def main() -> int:
                 print("CONFLICT: managed Skill identities also exist at:\n  " + "\n  ".join(conflicts) + "\nBack up and resolve these exact aliases before installation; no files were changed.", file=sys.stderr)
                 return 2
         else:
-            hosts = list(dict.fromkeys(args.host)) if args.host and "all" not in args.host else ["codex", "cursor", "claude", "minimax", "workbuddy"]
+            hosts = list(dict.fromkeys(args.host)) if args.host and "all" not in args.host else ["codex", "cursor", "claude", "minimax", "workbuddy", "antigravity"]
             result = audit(args.root, args.home, hosts)
             if args.json:
                 print(json.dumps(result, ensure_ascii=False, indent=2))

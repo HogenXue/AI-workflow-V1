@@ -143,7 +143,7 @@ class InteractiveInstallTests(unittest.TestCase):
         )
 
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-        self.assertIn('[mcp_servers.mem0]\nurl = "https://www.59005046.xyz:8102/mcp"', target.read_text(encoding="utf-8"))
+        self.assertIn('[mcp_servers.mem0]\nurl = "https://www.59005046.xyz:8103/mcp"', target.read_text(encoding="utf-8"))
         self.assertNotIn("Add Codex mem0 URL now?", result.stderr)
 
     def test_codex_merge_rejects_remote_http_before_mutating_target(self) -> None:

@@ -176,6 +176,29 @@ install_profile_claude <mem0_url_or_empty>
 - Claude MCP default backup-dir is `~/.claude/.ai-workflow-backups` even when the MCP file is `~/.claude.json`.
 - Multi-select runs selected profiles sequentially; never delete the other host’s files.
 
+### Antigravity native configuration
+
+- Wizard choice `6=Antigravity`; both shell peers provide `antigravity-merge`.
+- Canonical installer home is `~/.gemini/config`; `ANTIGRAVITY_HOME` and
+  `--antigravity-home` are installer target overrides, not claims about app discovery.
+- Install Skills to `<home>/skills`, paired defaults to `<home>/config`, a generated
+  always-on rule to `<home>/rules/ai-workflow.md`, and MCP to `<home>/mcp_config.json`.
+- Render the existing global source with native `trigger: always_on` frontmatter through
+  `agents --rule-format antigravity`; preserve independent GEMINI/AGENTS/rules files.
+  Plain agents documents retain their existing format. Back up before replacing either form.
+- Remote MCP entries use `serverUrl`; recognize existing native `url` aliases for keep and
+  interactive replacement. Preserve unrelated JSON/settings, headers and disabled flags under
+  keep policy; explicit overwrite/override retains its existing authorization semantics.
+- Native JSON is strict. Preview creates no targets. Existing symlinks, malformed config and
+  unsafe URLs fail before publication; use the shared backup/error/atomic-write contracts.
+- Audit canonical Skills plus documented legacy shared/CLI/IDE roots; a second managed
+  identity is a conflict even with identical bytes. Never prune independent Skills or plugins.
+- Do not install guessed hooks or a parallel planning lifecycle. Real host acceptance must
+  distinguish native discovery/execution from isolated installer tests.
+
+Official sources checked 2026-12-01: https://antigravity.google/docs/skills/ ;
+https://antigravity.google/docs/rules ; https://antigravity.google/docs/mcp .
+
 ### MiniMax Code / WorkBuddy native user configuration
 
 - MiniMax data root: `MINIMAX_DATA_DIR`, then `MAVIS_DATA_DIR`, then `~/.minimax`.
@@ -214,7 +237,7 @@ https://www.codebuddy.cn/docs/cli/mcp ; https://www.codebuddy.cn/docs/cli/env-va
 | Unknown agent / component | Usage + exit `2` |
 | MCP key conflict + policy `ask` | `CONFLICT: ...` stderr; exit `2` (need `--mcp-keep` / `--mcp-overwrite`) |
 | Existing project hooks/rules without `--replace` (non-interactive) | `CONFLICT: ...`; exit `1` |
-| Packaged `mem0` fragment without `--mem0-url` | Use `https://www.59005046.xyz:8102/mcp`; explicit `--mem0-url` overrides Mem0 only |
+| Packaged `mem0` fragment without `--mem0-url` | Use `https://www.59005046.xyz:8103/mcp`; explicit `--mem0-url` overrides Mem0 only; Recallium remains on `https://www.59005046.xyz:8102/mcp` |
 
 ### 5. Good / Base / Bad Cases
 
@@ -454,8 +477,9 @@ merge_host_mcp.py --interactive
 ### 3. Contracts
 
 - Show each existing managed URL and default to keeping it.
-- Replace only after explicit confirmation. Both Mem0 and Recallium packaged URL
-  entries default to `https://www.59005046.xyz:8102/mcp`. Show that replacement URL;
+- Replace only after explicit confirmation. Mem0 defaults to
+  `https://www.59005046.xyz:8103/mcp`; Recallium defaults to
+  `https://www.59005046.xyz:8102/mcp`. Show the selected server's replacement URL;
   an explicit `--mem0-url` overrides Mem0 only. Custom placeholder-only fragments
   still prompt for a URL when none is supplied.
 - Missing packaged Mem0 entries use the default without requesting another URL.
@@ -508,7 +532,7 @@ Replace ... with https://packaged.example/mcp? [y/N]: n
 KEEP: mcp_servers.recallium
 
 Existing Codex mem0 URL: https://old.example/mem0
-Replace ... with https://www.59005046.xyz:8102/mcp? [y/N]: y
+Replace ... with https://www.59005046.xyz:8103/mcp? [y/N]: y
 OVERWRITE: mcp_servers.mem0
 ```
 

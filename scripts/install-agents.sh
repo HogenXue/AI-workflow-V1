@@ -3,7 +3,7 @@
 set -euo pipefail
 
 usage() {
-  printf '%s\n' 'Usage: install-agents.sh [--dry-run|--apply] [--agents-home PATH] [--document-name NAME] [--no-hooks-feature] [--backup-dir PATH]' >&2
+  printf '%s\n' 'Usage: install-agents.sh [--dry-run|--apply] [--agents-home PATH] [--document-name NAME] [--no-hooks-feature] [--rule-format plain|antigravity] [--backup-dir PATH]' >&2
 }
 
 fail_usage() {
@@ -19,6 +19,7 @@ source "$script_dir/install-lib.sh"
 source_file="$root_dir/agents/AGENTS.global.md"
 agents_home="${CODEX_HOME:-$HOME/.codex}"
 document_name="AGENTS.md"
+rule_format="plain"
 no_hooks_feature=0
 backup_dir=""
 mode="dry-run"
@@ -55,6 +56,11 @@ while (($#)); do
       shift
       ;;
     --no-hooks-feature) no_hooks_feature=1 ;;
+    --rule-format)
+      (($# >= 2)) && [[ "$2" == plain || "$2" == antigravity ]] || fail_usage '--rule-format requires plain or antigravity'
+      rule_format="$2"
+      shift
+      ;;
     --help|-h)
       usage
       exit 0
@@ -111,7 +117,14 @@ if [[ -e "$target_file" || -L "$target_file" ]]; then
   fi
 fi
 
-if ! cp "$source_file" "$target_file"; then
+copy_agent_rules() {
+  if [[ "$rule_format" == antigravity ]]; then
+    python3 "$script_dir/lib/render_agent_rules.py" "$source_file" "$target_file"
+  else
+    cp "$source_file" "$target_file"
+  fi
+}
+if ! copy_agent_rules; then
   if ((agents_backup_available)); then
     install_lib_restore_backup "$agents_backup_path" "$target_file" || true
   else

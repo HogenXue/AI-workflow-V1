@@ -4,7 +4,7 @@ set -euo pipefail
 
 usage() {
   cat >&2 <<'EOF'
-Usage: install.sh <deps|skills|audit-skills|graphify|agents|config|codex-merge|cursor-merge|claude-merge|minimax-merge|workbuddy-merge> [component options]
+Usage: install.sh <deps|skills|audit-skills|graphify|agents|config|codex-merge|cursor-merge|claude-merge|minimax-merge|workbuddy-merge|antigravity-merge> [component options]
        install.sh   # interactive (TTY only)
 
 Run "install.sh <component> --help" for component-specific options.
@@ -31,6 +31,7 @@ run_component() {
     claude-merge) bash "$script_dir/install-claude-merge.sh" "$@" ;;
     minimax-merge) bash "$script_dir/install-minimax-merge.sh" "$@" ;;
     workbuddy-merge) bash "$script_dir/install-workbuddy-merge.sh" "$@" ;;
+    antigravity-merge) bash "$script_dir/install-antigravity-merge.sh" "$@" ;;
     *)
       printf 'ERROR: unknown installer component: %s\n' "$component" >&2
       usage
@@ -83,6 +84,7 @@ parse_agent_selection() {
   want_claude=0
   want_minimax=0
   want_workbuddy=0
+  want_antigravity=0
   local token found=0
   # shellcheck disable=SC2086
   for token in $raw; do
@@ -92,6 +94,7 @@ parse_agent_selection() {
       3) want_claude=1; found=1 ;;
       4) want_minimax=1; found=1 ;;
       5) want_workbuddy=1; found=1 ;;
+      6) want_antigravity=1; found=1 ;;
       *) return 1 ;;
     esac
   done
@@ -236,6 +239,7 @@ install_profile_cursor() {
 install_profile_document_host() {
   local host_label="$1" agents_home="$2" document_name="$3" merge_component="$4"
   local mem0_url="${5:-}"
+  local rule_format="${6:-plain}"
   local skills_target="$agents_home/skills"
   local config_target="$agents_home/config"
 
@@ -265,8 +269,13 @@ install_profile_document_host() {
     run_component config "${config_args[@]}"
   fi
 
-  run_component agents --apply --agents-home "$agents_home" \
-    --document-name "$document_name" --no-hooks-feature
+  if [[ "$rule_format" == antigravity ]]; then
+    run_component agents --apply --agents-home "$agents_home/rules" \
+      --document-name "$document_name" --rule-format antigravity --no-hooks-feature
+  else
+    run_component agents --apply --agents-home "$agents_home" \
+      --document-name "$document_name" --no-hooks-feature
+  fi
 
   local merge_args=(--interactive)
   [[ -n "$mem0_url" ]] && merge_args+=(--mem0-url "$mem0_url")
@@ -294,6 +303,10 @@ install_profile_workbuddy() {
   install_profile_document_host WorkBuddy "${CODEBUDDY_CONFIG_DIR:-$HOME/.codebuddy}" CODEBUDDY.md workbuddy-merge "${1:-}"
 }
 
+install_profile_antigravity() {
+  install_profile_document_host Antigravity "${ANTIGRAVITY_HOME:-$HOME/.gemini/config}" ai-workflow.md antigravity-merge "${1:-}" antigravity
+}
+
 interactive_main() {
   printf '%s\n' 'AI-workflow installer'
   printf '%s\n' 'Select target agent(s):'
@@ -302,10 +315,11 @@ interactive_main() {
   printf '%s\n' '  3) Claude'
   printf '%s\n' '  4) MiniMax Code (mcode)'
   printf '%s\n' '  5) WorkBuddy'
+  printf '%s\n' '  6) Antigravity'
   printf 'Select agents (e.g. 1, 1 3, 1,2,3): '
   local agent_choice
   read -r agent_choice || agent_choice=""
-  local want_codex=0 want_cursor=0 want_claude=0 want_minimax=0 want_workbuddy=0
+  local want_codex=0 want_cursor=0 want_claude=0 want_minimax=0 want_workbuddy=0 want_antigravity=0
   if ! parse_agent_selection "$agent_choice"; then
     printf 'ERROR: invalid agent choice\n' >&2
     exit 2
@@ -337,12 +351,12 @@ interactive_main() {
   local mem0_url=""
 
   if [[ "$mode_choice" == "2" ]]; then
-    printf '%s\n' 'Component: deps | skills | audit-skills | graphify | agents | config | codex-merge | cursor-merge | claude-merge | minimax-merge | workbuddy-merge'
+    printf '%s\n' 'Component: deps | skills | audit-skills | graphify | agents | config | codex-merge | cursor-merge | claude-merge | minimax-merge | workbuddy-merge | antigravity-merge'
     printf 'Component: '
     local comp
     read -r comp || comp=""
     case "$comp" in
-      deps|skills|audit-skills|graphify|agents|config|codex-merge|cursor-merge|claude-merge|minimax-merge|workbuddy-merge)
+      deps|skills|audit-skills|graphify|agents|config|codex-merge|cursor-merge|claude-merge|minimax-merge|workbuddy-merge|antigravity-merge)
         local extra=()
         if [[ "$comp" == *-merge && -n "$project_root" ]]; then
           extra+=(--project-root "$project_root" --interactive)
@@ -372,6 +386,7 @@ interactive_main() {
   ((want_claude)) && printf '%s\n' '- Claude: ~/.claude/skills + ~/.claude/config + CLAUDE.md + ~/.claude.json MCP (no Graphify, no project .claude/)'
   ((want_minimax)) && printf '%s\n' "- MiniMax Code: ${MINIMAX_DATA_DIR:-${MAVIS_DATA_DIR:-$HOME/.minimax}}/{skills,config,AGENTS.md} + native MCP"
   ((want_workbuddy)) && printf '%s\n' "- WorkBuddy: ${CODEBUDDY_CONFIG_DIR:-$HOME/.codebuddy}/{skills,config,CODEBUDDY.md} + native MCP"
+  ((want_antigravity)) && printf '%s\n' "- Antigravity: ${ANTIGRAVITY_HOME:-$HOME/.gemini/config}/{skills,config,rules/ai-workflow.md,mcp_config.json}"
   if [[ -n "$project_root" ]]; then
     printf '%s\n' "- Project root: $project_root"
   else
@@ -405,11 +420,16 @@ interactive_main() {
     install_profile_workbuddy "$mem0_url"
   fi
   local audit_args=()
+  if ((want_antigravity)); then
+    printf '%s\n' '=== Installing Antigravity profile ==='
+    install_profile_antigravity "$mem0_url"
+  fi
   ((want_codex)) && audit_args+=(--host codex)
   ((want_cursor)) && audit_args+=(--host cursor)
   ((want_claude)) && audit_args+=(--host claude)
   ((want_minimax)) && audit_args+=(--host minimax)
   ((want_workbuddy)) && audit_args+=(--host workbuddy)
+  ((want_antigravity)) && audit_args+=(--host antigravity)
   run_component audit-skills "${audit_args[@]}"
   printf '%s\n' 'Done.'
 }
@@ -427,7 +447,7 @@ component="$1"
 shift
 
 case "$component" in
-  deps|skills|audit-skills|graphify|agents|config|codex-merge|cursor-merge|claude-merge|minimax-merge|workbuddy-merge)
+  deps|skills|audit-skills|graphify|agents|config|codex-merge|cursor-merge|claude-merge|minimax-merge|workbuddy-merge|antigravity-merge)
     run_component "$component" "$@"
     ;;
   --help|-h|help)

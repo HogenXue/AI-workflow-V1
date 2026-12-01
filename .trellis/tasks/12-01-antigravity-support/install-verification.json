@@ -1,0 +1,29 @@
+{
+  "skills": 21,
+  "components": {
+    "skills": 0,
+    "config": 0,
+    "agents": 0,
+    "antigravity-merge": 0,
+    "audit-skills": 0
+  },
+  "independent_native_files_preserved": true,
+  "native_ui_acceptance": "passed",
+  "native_mcp": {
+    "gitnexus": {
+      "state": "Ready",
+      "tools": 13
+    },
+    "mem0": {
+      "state": "Ready",
+      "tools": 6
+    },
+    "recallium": {
+      "state": "Ready",
+      "tools": 28
+    }
+  },
+  "native_rule_discovered": true,
+  "read_only_humanizer_result": "The sky is blue.",
+  "native_workflow_owner": "Trellis"
+}

@@ -37,16 +37,17 @@ class InstallEntryPsSourceContractTests(unittest.TestCase):
         self.assertIn("SKIP: Claude merge has no project-scoped steps", text)
 
     def test_new_host_ports_dispatch_and_propagate_component_exit(self) -> None:
-        text = (ROOT / "scripts/install.ps1").read_text()
+        text = (ROOT / "scripts/install.ps1").read_text(encoding="utf-8")
         for host, label, document in (
             ("minimax", "MiniMax Code", "AGENTS.md"),
             ("workbuddy", "WorkBuddy", "CODEBUDDY.md"),
+            ("antigravity", "Antigravity", "ai-workflow.md"),
         ):
             with self.subTest(host=host):
                 self.assertIn(f"'{host}-merge' = 'install-{host}-merge.ps1'", text)
                 self.assertIn(f"-HostLabel '{label}'", text)
                 self.assertIn(f"-DocumentName '{document}'", text)
-                wrapper = (ROOT / "scripts" / f"install-{host}-merge.ps1").read_text()
+                wrapper = (ROOT / "scripts" / f"install-{host}-merge.ps1").read_text(encoding="utf-8")
                 self.assertIn(f'install-json-mcp.ps1" {host} @args', wrapper)
                 self.assertIn('exit $LASTEXITCODE', wrapper)
 

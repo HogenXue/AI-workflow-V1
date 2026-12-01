@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared user-level JSON MCP driver for MiniMax Code and WorkBuddy.
+# Shared user-level JSON MCP driver for MiniMax Code, WorkBuddy and Antigravity.
 set -euo pipefail
 
 host="${1:-}"
@@ -11,6 +11,7 @@ source "$script_dir/install-lib.sh"
 case "$host" in
   minimax) host_home="${MINIMAX_DATA_DIR:-${MAVIS_DATA_DIR:-$HOME/.minimax}}" ;;
   workbuddy) host_home="${CODEBUDDY_CONFIG_DIR:-$HOME/.codebuddy}" ;;
+  antigravity) host_home="${ANTIGRAVITY_HOME:-$HOME/.gemini/config}" ;;
   *) printf 'ERROR: unsupported JSON MCP host: %s\n' "$host" >&2; exit 2 ;;
 esac
 
@@ -38,7 +39,7 @@ while (($#)); do
     --mcp-overwrite) policy="overwrite" ;;
     --interactive) interactive=1 ;;
     --replace|--skip-project) : ;;
-    --minimax-home|--workbuddy-home|--mcp-file|--backup-dir|--mem0-url|--project-root)
+    --minimax-home|--workbuddy-home|--antigravity-home|--mcp-file|--backup-dir|--mem0-url|--project-root)
       option="$1"
       (($# >= 2)) && [[ -n "$2" && "$2" != --* ]] || fail_usage "$option requires a value"
       case "$option" in
@@ -58,7 +59,9 @@ while (($#)); do
 done
 
 if [[ -z "$mcp_file" ]]; then
-  if [[ "$host" == minimax ]]; then
+  if [[ "$host" == antigravity ]]; then
+    mcp_file="$host_home/mcp_config.json"
+  elif [[ "$host" == minimax ]]; then
     mcp_file="$host_home/mcp.json"
     if [[ ! -e "$mcp_file" && ! -L "$mcp_file" && (-e "$host_home/mcp/mcp.json" || -L "$host_home/mcp/mcp.json") ]]; then
       mcp_file="$host_home/mcp/mcp.json"
