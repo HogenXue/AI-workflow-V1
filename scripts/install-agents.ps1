@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 
 function Show-Usage {
     [Console]::Error.WriteLine(
-        'Usage: install-agents.ps1 [--dry-run|--apply] [--agents-home PATH] [--document-name NAME] [--no-hooks-feature] [--backup-dir PATH]'
+        'Usage: install-agents.ps1 [--dry-run|--apply] [--agents-home PATH] [--document-name NAME | --antigravity-rule] [--no-hooks-feature] [--backup-dir PATH]'
     )
 }
 
@@ -30,12 +30,9 @@ $scriptDir = $PSScriptRoot
 $rootDir = (Resolve-Path -LiteralPath (Join-Path $scriptDir '..')).ProviderPath
 $sourceFile = Join-Path $rootDir 'agents/AGENTS.global.md'
 $installHome = Get-InstallHome
-$agentsHome = if (-not [string]::IsNullOrEmpty($env:CODEX_HOME)) {
-    $env:CODEX_HOME
-} else {
-    Join-Path $installHome '.codex'
-}
-$documentName = 'AGENTS.md'
+$agentsHome = ''
+$documentName = ''
+$antigravityRule = $false
 $noHooksFeature = 0
 $backupDir = ''
 $mode = 'dry-run'
@@ -88,6 +85,7 @@ while ($i -lt $argv.Count) {
             $documentName = $value
             $i++
         }
+        '--antigravity-rule' { $antigravityRule = $true }
         '--no-hooks-feature' { $noHooksFeature = 1 }
         { $_ -in '--help', '-h' } {
             Show-Usage
@@ -105,12 +103,30 @@ if (-not (Test-Path -LiteralPath $sourceFile -PathType Leaf)) {
     exit 1
 }
 
+if ($antigravityRule) {
+    if ($documentName) { Fail-Usage '--antigravity-rule and --document-name cannot be used together' }
+    if (-not $agentsHome) { $agentsHome = Join-Path $installHome '.gemini/config' }
+    $documentDir = Join-Path $agentsHome 'rules'
+    $documentName = 'ai-workflow-global.md'
+    $noHooksFeature = 1
+} else {
+    if (-not $agentsHome) {
+        $agentsHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $installHome '.codex' }
+    }
+    $documentDir = $agentsHome
+    if (-not $documentName) { $documentName = 'AGENTS.md' }
+}
+
 if ($documentName.Contains('/') -or $documentName.Contains('\')) {
     [Console]::Error.WriteLine("ERROR: --document-name must be a bare filename, got: $documentName")
     exit 2
 }
 
-$targetFile = Join-Path $agentsHome $documentName
+$targetFile = Join-Path $documentDir $documentName
+if ($antigravityRule -and (Test-Path -LiteralPath $targetFile -PathType Container)) {
+    [Console]::Error.WriteLine("ERROR: rule target is a directory: $targetFile")
+    exit 1
+}
 if ([string]::IsNullOrEmpty($backupDir)) {
     $backupDir = Join-Path $agentsHome '.ai-workflow-backups'
 }
@@ -121,13 +137,19 @@ if (($noHooksFeature -eq 0) -and ($documentName -eq 'AGENTS.md') -and (Test-Path
 }
 
 if ($mode -eq 'dry-run') {
-    [Console]::Out.WriteLine("DRY-RUN: would copy $sourceFile -> $targetFile")
+    if ($antigravityRule) {
+        [Console]::Out.WriteLine("DRY-RUN: would render Antigravity rule from $sourceFile -> $targetFile")
+    } else {
+        [Console]::Out.WriteLine("DRY-RUN: would copy $sourceFile -> $targetFile")
+    }
     if (Test-InstallLibExistsOrLink -Path $targetFile) {
         [Console]::Out.WriteLine(
             "DRY-RUN: would back up $targetFile as $backupDir/$documentName.<UTC timestamp>.bak"
         )
     }
-    if ($noHooksFeature -eq 0) {
+    if ($antigravityRule) {
+        exit 0
+    } elseif ($noHooksFeature -eq 0) {
         [Console]::Out.WriteLine('DRY-RUN: preserving config.toml and native hook settings')
     } else {
         [Console]::Out.WriteLine('DRY-RUN: skipping config.toml hooks feature (--no-hooks-feature)')
@@ -136,9 +158,9 @@ if ($mode -eq 'dry-run') {
 }
 
 try {
-    New-Item -ItemType Directory -Path $agentsHome -Force -ErrorAction Stop | Out-Null
+    New-Item -ItemType Directory -Path $documentDir -Force -ErrorAction Stop | Out-Null
 } catch {
-    [Console]::Error.WriteLine("ERROR: could not create agents home: $agentsHome")
+    [Console]::Error.WriteLine("ERROR: could not create instruction directory: $documentDir")
     exit 1
 }
 
@@ -161,7 +183,13 @@ if (Test-InstallLibExistsOrLink -Path $targetFile) {
 }
 
 try {
-    Copy-Item -LiteralPath $sourceFile -Destination $targetFile -Force -ErrorAction Stop
+    if ($antigravityRule) {
+        $frontmatter = "---`ntrigger: always_on`ndescription: AI-workflow instructions`n---`n`n"
+        $template = Get-Content -LiteralPath $sourceFile -Raw -Encoding utf8 -ErrorAction Stop
+        Set-Content -LiteralPath $targetFile -Value ($frontmatter + $template) -NoNewline -Encoding utf8 -ErrorAction Stop
+    } else {
+        Copy-Item -LiteralPath $sourceFile -Destination $targetFile -Force -ErrorAction Stop
+    }
 } catch {
     if ($agentsBackupAvailable) {
         $null = Install-LibRestoreBackup -Backup $agentsBackupPath -Destination $targetFile

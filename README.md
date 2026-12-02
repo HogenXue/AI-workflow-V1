@@ -53,7 +53,7 @@ cd AI-workflow-V1
 
 ### macOS / Linux（bash）
 
-安装统一入口：`scripts/install.sh <deps|skills|audit-skills|graphify|agents|config|codex-merge|cursor-merge|claude-merge|minimax-merge|workbuddy-merge>`。TTY 下无参数运行进入交互向导（多选编号：`1` Codex、`2` Cursor、`3` Claude、`4` MiniMax Code、`5` WorkBuddy，如 `1 3` / `4 5`）；非 TTY 无参数则打印用法并以 exit 2 退出。交互向导会按宿主逐项检测已有的 URL 型 MCP：显示当前 URL，并默认沿用；只有用户明确选择替换时才写入模板 URL 或显式指定的 Mem0 URL。Codex hooks 与 MCP 安装到用户级 `~/.codex`；Claude MCP 合并到用户级 `~/.claude.json`，全局规则写入 `~/.claude/CLAUDE.md`；两者都不需要项目路径。Cursor 的项目级 hooks/rules **必须显式选择** `--project-root`（或在交互菜单中选择，且仅当选中 Cursor）；**不会**静默使用当前 Git 根。每个组件独立预览、写入和备份；`agents --apply` 只更新全局指导文档，保留 `config.toml`、显式禁用 hooks 的设置和已有 override。Codex 的新/变化 hook 需要在原生 `/hooks` 中审核信任；安装文件不等于宿主已启用。`--no-hooks-feature` 保留为兼容参数。
+安装统一入口：`scripts/install.sh <deps|skills|audit-skills|graphify|agents|config|codex-merge|cursor-merge|claude-merge|minimax-merge|workbuddy-merge|antigravity-merge>`。TTY 下无参数运行进入交互向导（多选编号：`1` Codex、`2` Cursor、`3` Claude、`4` MiniMax Code、`5` WorkBuddy、`6` Antigravity，如 `1 3` / `4 5 6`）；非 TTY 无参数则打印用法并以 exit 2 退出。交互向导会按宿主逐项检测已有的 URL 型 MCP：显示当前 URL，并默认沿用；只有用户明确选择替换时才写入模板 URL 或显式指定的 Mem0 URL。Codex hooks 与 MCP 安装到用户级 `~/.codex`；Claude MCP 合并到用户级 `~/.claude.json`，全局规则写入 `~/.claude/CLAUDE.md`；两者都不需要项目路径。Cursor 的项目级 hooks/rules **必须显式选择** `--project-root`（或在交互菜单中选择，且仅当选中 Cursor）；**不会**静默使用当前 Git 根。每个组件独立预览、写入和备份；`agents --apply` 只更新全局指导文档，保留 `config.toml`、显式禁用 hooks 的设置和已有 override。Codex 的新/变化 hook 需要在原生 `/hooks` 中审核信任；安装文件不等于宿主已启用。`--no-hooks-feature` 保留为兼容参数。
 
 所有组件在覆盖、删除或迁移现有目标前都会先备份。备份直接写入所选备份目录，命名为 `<原名称>.<UTC 时间戳>.bak`；同一秒内重复执行会追加序号，绝不会覆盖已有备份。目录同样使用 `.bak` 后缀并保留完整内容。备份失败时当前组件立即停止，原目标保持不变。自定义 `--backup-dir` 不能等于正被备份的目标或位于其内部。
 
@@ -73,6 +73,7 @@ cd AI-workflow-V1
 | `claude-merge` | Claude 用户级 MCP（`~/.claude.json` 的 `mcpServers`） | 不写项目 `.claude/` / `.mcp.json` |
 | `minimax-merge` | MiniMax Code 用户级 MCP（默认 `~/.minimax/mcp.json`） | JSON；保留已有 `mcp/mcp.json` |
 | `workbuddy-merge` | WorkBuddy / CodeBuddy 用户级 MCP（默认 `~/.codebuddy/.mcp.json`） | 按现有文件优先级合并；保留其它配置 |
+| `antigravity-merge` | Antigravity 用户级 MCP（默认 `~/.gemini/config/mcp_config.json`） | 合并 JSON `mcpServers`，远程连接使用 `serverUrl` |
 
 `skills` 与 `config` 默认 **copy**（独立副本，不依赖源码目录）；本地开发可用 **link** 实时同步。
 
@@ -208,6 +209,35 @@ scripts\install.cmd workbuddy-merge --dry-run --mcp-keep
 配置依据：[MiniMax Code 源码与说明](https://github.com/MiniMax-AI/minimax-code)、
 [WorkBuddy 用户级配置兼容](https://www.codebuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Setting)、
 [CodeBuddy MCP 文件优先级](https://www.codebuddy.cn/docs/cli/mcp)。
+
+### Google Antigravity
+
+运行 `bash scripts/install.sh` 或 `pwsh -File scripts/install.ps1`，在向导中选 `6`。Antigravity App、CLI 和 IDE 共用 `~/.gemini/config/` 下的安装内容。
+
+| 内容 | 相对路径 |
+| --- | --- |
+| 本包 Skills | `skills/<name>/SKILL.md` |
+| Skill 配套默认配置 | `config/` |
+| 全局规则 | `rules/ai-workflow-global.md`，由全局模板生成，始终启用 |
+| MCP | `mcp_config.json` |
+
+独立规则文件与已有的 `AGENTS.md`、`GEMINI.md` 和个人规则共同加载。更新时，安装器把旧版包规则和需要更新的配置备份到 `~/.gemini/config/.ai-workflow-backups/`。项目级工作流沿用项目的 Trellis 配置。[Google 配置发现](https://antigravity.google/docs/customization-discovery/) · [Google 规则](https://antigravity.google/docs/rules)
+
+预览规则和 MCP 合并可以运行以下命令。
+
+```bash
+bash scripts/install.sh agents --dry-run --antigravity-rule
+bash scripts/install.sh antigravity-merge --dry-run --mcp-keep
+```
+
+```powershell
+pwsh -File scripts/install.ps1 agents --dry-run --antigravity-rule
+pwsh -File scripts/install.ps1 antigravity-merge --dry-run --mcp-keep
+```
+
+Mem0 需要在向导中填写地址，或通过 `--mem0-url URL` 提供。已配置的 MCP 按 `--mcp-keep` 保留设置和地址。Antigravity 合并组件支持用 `--antigravity-home PATH` 指定配置根，也可用 `--mcp-file PATH` 指定确切文件。[Google MCP 配置](https://antigravity.google/docs/mcp)
+
+安装后可在 App 的 Customizations 中确认来源，或在 CLI 运行 `/skills reload` 后查看 `/skills`。[Google Skills](https://antigravity.google/docs/skills)
 
 ### Codex CLI 独立目录（仅在不使用 App 共享目录时）
 
@@ -387,13 +417,13 @@ python3 scripts/validate-all-skills.py
 
 ## MCP 与外部依赖
 
-本包包含 Codex TOML 与 Cursor/Claude/MiniMax Code/WorkBuddy JSON 的 MCP 合并模板；安装器按宿主格式增量合并，不会
+本包包含 Codex TOML 与 Cursor/Claude/MiniMax Code/WorkBuddy/Antigravity JSON 的 MCP 合并模板；安装器按宿主格式增量合并，不会
 把一套格式复制到另一宿主。Claude 只改 `~/.claude.json` 的 `mcpServers`，保留其它用户状态字段。
-Mem0 与 Recallium 默认地址均为 `https://www.59005046.xyz:8102/mcp`；五个宿主使用相同默认值。
-`--mem0-url URL` 可单独覆盖 Mem0 地址，未提供时使用模板默认地址。
+Recallium 模板使用 `https://www.59005046.xyz:8102/mcp`。Codex、Cursor、Claude、MiniMax Code 和 WorkBuddy 的 Mem0 模板也使用该值。
+`--mem0-url URL` 可以单独指定 Mem0 地址。Antigravity 的 Mem0 由该参数或向导中输入的地址启用。
 
 TTY 一键安装会分别读取所选宿主的现有 MCP 配置。对本包管理且已有 URL 的 MCP，
-安装器逐项询问沿用或替换；直接回车默认沿用。缺少 Mem0 配置时安装默认地址。
+安装器逐项询问沿用或替换，直接回车默认沿用。
 非交互组件调用不读取输入，继续由 `--mcp-keep`、`--mcp-overwrite` 和 `--mem0-url` 明确控制。
 
 安全策略：远端 MCP URL 必须使用 HTTPS；`localhost`、`127.0.0.1`、`::1` 以及标准私有
@@ -440,6 +470,7 @@ Skill 名称和有效载荷，报告同源副本与内容冲突；同目录别�
 | Claude Code | `/retro`；使用 `.claude/skills`，全局指导为 `CLAUDE.md` |
 | MiniMax Code | 使用原生 Skill 列表/命令；读取 dataDir 及兼容根，内建命令优先。显式调用约束同时写在 Skill 正文中 |
 | WorkBuddy / CodeBuddy | 使用原生 Skill 入口（CodeBuddy CLI 为 `/retro`）；配置按原生文件优先级选择 |
+| Antigravity | App 和 IDE 的 Customizations、CLI 的 `/skills`。审计包括共享目录和原生个人兼容目录，`--require-complete` 检查共享目录 |
 
 `retro` 与原生 `trellis-break-loop` 复用同一次分析；排障、代码审查、交接继续由各自主入口负责。
 `grill-me` 保留双平台显式调用元数据和正文约束。各宿主的发现、执行、hook 信任及实际事件

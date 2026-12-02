@@ -138,7 +138,7 @@ fi
 
 ```text
 install.sh                          # TTY: multi-select agents → full or single component
-install.sh skills|agents|config|codex-merge|cursor-merge|claude-merge|minimax-merge|workbuddy-merge [options]
+install.sh skills|agents|config|codex-merge|cursor-merge|claude-merge|minimax-merge|workbuddy-merge|antigravity-merge [options]
 
 install.ps1 / install.cmd           # same interactive + component dispatch (pwsh 7+)
 
@@ -157,6 +157,7 @@ install_profile_claude <mem0_url_or_empty>
 | **Claude** | `~/.claude/skills` | `~/.claude/config` | User `~/.claude/CLAUDE.md` from `agents/AGENTS.global.md` (`agents --document-name CLAUDE.md --no-hooks-feature`) | `~/.claude.json` `mcpServers` | **None** — installer never writes project `.claude/` or `.mcp.json` |
 | **MiniMax Code** | `<dataDir>/skills` | `<dataDir>/config` | `<dataDir>/AGENTS.md` with `--no-hooks-feature` | Native JSON `mcpServers`; `type: stdio/http` | None |
 | **WorkBuddy** | `<codebuddyHome>/skills` | `<codebuddyHome>/config` | `<codebuddyHome>/CODEBUDDY.md` with `--no-hooks-feature` | Native JSON `mcpServers`; `type: stdio/http` | None |
+| **Antigravity** | `~/.gemini/config/skills` | `~/.gemini/config/config` | `~/.gemini/config/rules/ai-workflow-global.md` | `~/.gemini/config/mcp_config.json`; `command` or `serverUrl` | None |
 
 **Hard rules**:
 
@@ -207,6 +208,34 @@ References: https://github.com/MiniMax-AI/minimax-code ;
 https://www.codebuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Setting ;
 https://www.codebuddy.cn/docs/cli/mcp ; https://www.codebuddy.cn/docs/cli/env-vars .
 
+### Antigravity App, CLI and IDE
+
+- Wizard choice `6` uses the common Antigravity customization root at `~/.gemini/config`.
+  The nested `config/` directory remains paired with `skills/` for package helpers.
+- `agents --antigravity-rule` renders the canonical template as `rules/ai-workflow-global.md`
+  with `trigger: always_on`. The rule is additive to standalone user instructions
+  and other rules. `--agents-home` selects a different customization root.
+- `antigravity-merge` uses the shared JSON driver. It accepts `--antigravity-home` for
+  an alternate root, `--mcp-file` for an exact target and `--backup-dir` for a custom
+  backup directory. Defaults place backups in the customization root's
+  `.ai-workflow-backups/` directory. Both component previews leave the filesystem untouched.
+- Write exactly one MCP transport selector per managed entry. Local GitNexus uses
+  `command` and `args`. Remote entries use `serverUrl`. Recognize the native `url`
+  alias and preserve the complete existing server when kept. A confirmed remote
+  change replaces the endpoint and preserves other settings such as headers.
+  Mem0 requires `--mem0-url` or an address entered in the TTY wizard.
+- `audit-skills --host antigravity` scans direct Skill directories in the shared root,
+  `~/.gemini/antigravity-cli/skills`, `~/.gemini/skills` and
+  `~/.gemini/antigravity/skills`. `--require-complete` requires the shared root for
+  coverage across App, CLI and IDE.
+- Regression evidence covers real installation components in isolated homes in
+  `test_install_new_hosts.py`, wizard dispatch in `test_install_wizard.py`, native
+  URL replacement in `test_mcp_native_formats.py` and Skill audit in
+  `test_skill_catalog.py`.
+
+References · [Customization discovery](https://antigravity.google/docs/customization-discovery/) ·
+[Rules](https://antigravity.google/docs/rules) · [MCP](https://antigravity.google/docs/mcp).
+
 ### 4. Validation & Error Matrix
 
 | Condition | Result |
@@ -214,7 +243,7 @@ https://www.codebuddy.cn/docs/cli/mcp ; https://www.codebuddy.cn/docs/cli/env-va
 | Unknown agent / component | Usage + exit `2` |
 | MCP key conflict + policy `ask` | `CONFLICT: ...` stderr; exit `2` (need `--mcp-keep` / `--mcp-overwrite`) |
 | Existing project hooks/rules without `--replace` (non-interactive) | `CONFLICT: ...`; exit `1` |
-| Packaged `mem0` fragment without `--mem0-url` | Use `https://www.59005046.xyz:8102/mcp`; explicit `--mem0-url` overrides Mem0 only |
+| Packaged `mem0` fragment without `--mem0-url` | Use the host template's default. Antigravity adds Mem0 only after receiving an explicit endpoint |
 
 ### 5. Good / Base / Bad Cases
 
@@ -268,7 +297,7 @@ install.sh / install.ps1 / install.cmd   # no args
   non-TTY: usage on stderr → exit 2
 
 Interactive choices:
-  agents: multi-select numbers — 1=Codex | 2=Cursor | 3=Claude | 4=MiniMax Code | 5=WorkBuddy
+  agents: multi-select numbers — 1=Codex | 2=Cursor | 3=Claude | 4=MiniMax Code | 5=WorkBuddy | 6=Antigravity
           (e.g. `1`, `1 3`, `1,2,3`; whitespace or comma separated; duplicates ignored)
   mode:   1=recommended full | 2=single component
   then:   explicit project-root menu only when Cursor is selected
@@ -437,7 +466,7 @@ through unrelated aliases, and both Graphify failure modes with retry/original r
 
 ### 1. Scope / Trigger
 
-- Trigger: the no-argument TTY wizard merges managed MCP entries into an existing Codex or Cursor host configuration.
+- Trigger: the no-argument TTY wizard merges managed MCP entries into a host configuration.
 - Safety goal: an existing URL is user-owned and must not be replaced by a package default or newly entered Mem0 URL without per-server confirmation.
 
 ### 2. Signatures
@@ -445,7 +474,7 @@ through unrelated aliases, and both Graphify failure modes with retry/original r
 ```text
 install.sh / install.ps1           # TTY wizard
   -> install-<host>-merge.sh|.ps1 --interactive
-  -> merge_host_mcp.py --interactive --host <codex|cursor|claude|minimax|workbuddy> ...
+  -> merge_host_mcp.py --interactive --host <codex|cursor|claude|minimax|workbuddy|antigravity> ...
 
 merge_host_mcp.py --interactive
   # Internal flag. Bash and PowerShell entrypoints pass it only when stdin is a TTY.
@@ -454,12 +483,12 @@ merge_host_mcp.py --interactive
 ### 3. Contracts
 
 - Show each existing managed URL and default to keeping it.
-- Replace only after explicit confirmation. Both Mem0 and Recallium packaged URL
-  entries default to `https://www.59005046.xyz:8102/mcp`. Show that replacement URL;
-  an explicit `--mem0-url` overrides Mem0 only. Custom placeholder-only fragments
-  still prompt for a URL when none is supplied.
-- Missing packaged Mem0 entries use the default without requesting another URL.
-- Resolve all five host profiles independently when multiple profiles are selected.
+- Replace an existing URL after explicit confirmation. Show the proposed URL from
+  the host's fragment or `--mem0-url`. If the configured fragment has no URL,
+  prompt for one when the user confirms.
+- A fresh installation uses the packaged Mem0 default when supplied. Antigravity
+  uses the provided endpoint or offers a separate Mem0 URL prompt in a TTY.
+- Resolve each selected host profile independently.
 - Existing command/args entries continue to use the host's ordinary `--mcp-keep` / `--mcp-overwrite` policy.
 - Component and non-TTY calls never read stdin unless their shell entrypoint has confirmed an interactive TTY.
 
@@ -469,8 +498,8 @@ merge_host_mcp.py --interactive
 |-----------|--------|
 | Existing URL + default/No | Print `KEEP`; preserve the complete existing entry |
 | Existing packaged URL + Yes | Replace with the packaged URL after transport validation |
-| Existing Mem0 URL + Yes | Use the displayed default/explicit override after validation |
-| Missing packaged Mem0 | Add the default, or explicit `--mem0-url` override |
+| Existing Mem0 URL + Yes | Validate the proposed or entered URL before replacement |
+| Missing packaged Mem0 | Add the host template default or explicit endpoint, when supplied |
 | Non-TTY component invocation | Do not prompt; use existing policy flags |
 | Remote plaintext HTTP replacement | Print `ERROR:` and leave the target unmodified |
 
@@ -558,7 +587,7 @@ performed to decide trust. IPs immediately outside the allowed networks are reje
 
 **Why**: HTTPS remains the remote default; the user explicitly approved HTTP for
 self-hosted services on trusted private networks. Keeping the policy in the shared
-merge helper prevents Codex TOML and Cursor/Claude/MiniMax/WorkBuddy JSON, including
+merge helper prevents Codex TOML and Cursor/Claude/MiniMax/WorkBuddy/Antigravity JSON, including
 their PowerShell peers, from drifting.
 
 **Failure contract**: A rejected plaintext HTTP host or unsupported URL scheme prints a

@@ -38,12 +38,12 @@ class NativeMcpFormatsTests(unittest.TestCase):
             f'[mcp_servers.mem0]\nurl = "{NEW_URL}"\n', encoding="utf-8"
         )
 
-    def merge(self, *, host="codex", policy="keep", extra=()):
+    def merge(self, *, host="codex", policy="keep", extra=(), answers=None):
         fragments = self.fragments if host == "codex" else self.fragments / "servers.json"
         return subprocess.run(
             [sys.executable, str(HELPER), "--host", host, "--target", str(self.target),
              "--fragments", str(fragments), "--policy", policy, *extra],
-            cwd=self.root, text=True, capture_output=True, timeout=15, check=False,
+            cwd=self.root, input=answers, text=True, capture_output=True, timeout=15, check=False,
             env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
         )
 
@@ -179,6 +179,35 @@ class NativeMcpFormatsTests(unittest.TestCase):
         (self.fragments / 'servers.json').write_text(
             json.dumps({'mem0': {'type': 'http', 'url': NEW_URL}}), encoding='utf-8')
 
+    def test_antigravity_interactive_confirm_preserves_or_replaces_both_url_spellings(self):
+        for key in ("serverUrl", "url"):
+            with self.subTest(key=key):
+                headers = {"X-Test": "keep"}
+                original = json.dumps({"mcpServers": {"mem0": {key: OLD_URL, "headers": headers}}})
+                self.seed_json(original)
+                (self.fragments / "servers.json").write_text(
+                    json.dumps({"mem0": {"serverUrl": "__MEM0_URL__"}}), encoding="utf-8")
+                keep = self.merge(host="antigravity", policy="overwrite", extra=("--interactive",), answers="\n")
+                self.assert_success(keep)
+                self.assertIn(f"Existing Antigravity mem0 URL: {OLD_URL}", keep.stderr)
+                self.assertEqual(self.target.read_text(encoding="utf-8"), original)
+                replace = self.merge(host="antigravity", policy="keep", extra=("--interactive",),
+                                     answers=f"y\n{NEW_URL}\n")
+                self.assert_success(replace)
+                self.assertEqual(json.loads(self.target.read_bytes())["mcpServers"]["mem0"],
+                                 {"serverUrl": NEW_URL, "headers": headers})
+
+    def test_antigravity_interactive_custom_endpoint_keeps_a_single_transport(self):
+        self.seed_json(json.dumps({
+            "mcpServers": {"gitnexus": {"serverUrl": OLD_URL, "timeoutSeconds": 42}},
+        }))
+        (self.fragments / "servers.json").write_text(
+            json.dumps({"gitnexus": {"command": "gitnexus", "args": ["mcp"]}}), encoding="utf-8")
+        replaced = self.merge(host="antigravity", extra=("--interactive",), answers=f"y\n{NEW_URL}\n")
+        self.assert_success(replaced)
+        self.assertEqual(json.loads(self.target.read_bytes())["mcpServers"]["gitnexus"],
+                         {"serverUrl": NEW_URL, "timeoutSeconds": 42})
+
     def test_workbuddy_jsonc_keep_is_byte_exact(self):
         original = ('\ufeff{\r\n  // local setting\r\n  "note": "https://host/path//literal/*data*/",\r\n'
                     '  "mcpServers": {"mem0": {"type": "http", "url": "' + OLD_URL + '",},},\r\n}\r\n')
@@ -216,7 +245,7 @@ class NativeMcpFormatsTests(unittest.TestCase):
 
     def test_other_hosts_retain_strict_json_contract(self):
         original = '{"mcpServers":{}, // comment\n}'
-        for host in ('cursor','claude','minimax'):
+        for host in ('cursor', 'claude', 'minimax', 'antigravity'):
             with self.subTest(host=host):
                 self.seed_json(original)
                 result = self.merge(host=host)

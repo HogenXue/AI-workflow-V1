@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 
 function Show-Usage {
     [Console]::Error.WriteLine(
-        'Usage: install.ps1 <deps|skills|audit-skills|graphify|agents|config|codex-merge|cursor-merge|claude-merge|minimax-merge|workbuddy-merge> [component options]'
+        'Usage: install.ps1 <deps|skills|audit-skills|graphify|agents|config|codex-merge|cursor-merge|claude-merge|minimax-merge|workbuddy-merge|antigravity-merge> [component options]'
     )
     [Console]::Error.WriteLine('       install.ps1   # interactive (TTY only)')
     [Console]::Error.WriteLine('')
@@ -41,6 +41,7 @@ function Invoke-InstallComponent {
         'claude-merge' = 'install-claude-merge.ps1'
         'minimax-merge' = 'install-minimax-merge.ps1'
         'workbuddy-merge' = 'install-workbuddy-merge.ps1'
+        'antigravity-merge' = 'install-antigravity-merge.ps1'
     }
 
     if (-not $scriptMap.ContainsKey($Component)) {
@@ -107,6 +108,7 @@ function Parse-AgentSelection {
     $wantClaude = $false
     $wantMinimax = $false
     $wantWorkBuddy = $false
+    $wantAntigravity = $false
     $found = $false
     if ([string]::IsNullOrEmpty($normalized)) {
         return $null
@@ -119,6 +121,7 @@ function Parse-AgentSelection {
             '3' { $wantClaude = $true; $found = $true }
             '4' { $wantMinimax = $true; $found = $true }
             '5' { $wantWorkBuddy = $true; $found = $true }
+            '6' { $wantAntigravity = $true; $found = $true }
             default { return $null }
         }
     }
@@ -131,6 +134,7 @@ function Parse-AgentSelection {
         WantClaude = $wantClaude
         WantMinimax = $wantMinimax
         WantWorkBuddy = $wantWorkBuddy
+        WantAntigravity = $wantAntigravity
     }
 }
 
@@ -279,7 +283,7 @@ function Install-ProfileDocumentHost {
     param(
         [Parameter(Mandatory)][string]$HostLabel,
         [Parameter(Mandatory)][string]$AgentsHome,
-        [Parameter(Mandatory)][string]$DocumentName,
+        [Parameter(Mandatory)][string[]]$DocumentOptions,
         [Parameter(Mandatory)][string]$MergeComponent,
         [AllowEmptyString()][string]$Mem0Url = ''
     )
@@ -313,12 +317,8 @@ function Install-ProfileDocumentHost {
         Invoke-InstallComponent config @configArgs
     }
 
-    Invoke-InstallComponent agents @(
-        '--apply',
-        '--agents-home', $agentsHome,
-        '--document-name', $DocumentName,
-        '--no-hooks-feature'
-    )
+    $documentArgs = @('--apply', '--agents-home', $AgentsHome, '--no-hooks-feature') + $DocumentOptions
+    Invoke-InstallComponent agents @documentArgs
 
     $mergeArgs = [System.Collections.Generic.List[string]]::new()
     $mergeArgs.Add('--interactive') | Out-Null
@@ -340,7 +340,7 @@ function Install-ProfileDocumentHost {
 
 function Install-ProfileClaude {
     param([AllowEmptyString()][string]$Mem0Url = '')
-    Install-ProfileDocumentHost -HostLabel 'Claude' -AgentsHome (Join-Path (Get-InstallHome) '.claude') -DocumentName 'CLAUDE.md' -MergeComponent 'claude-merge' -Mem0Url $Mem0Url
+    Install-ProfileDocumentHost -HostLabel 'Claude' -AgentsHome (Join-Path (Get-InstallHome) '.claude') -DocumentOptions @('--document-name', 'CLAUDE.md') -MergeComponent 'claude-merge' -Mem0Url $Mem0Url
 }
 
 function Install-ProfileMinimax {
@@ -348,14 +348,20 @@ function Install-ProfileMinimax {
     $hostHome = if ($env:MINIMAX_DATA_DIR) { $env:MINIMAX_DATA_DIR }
                 elseif ($env:MAVIS_DATA_DIR) { $env:MAVIS_DATA_DIR }
                 else { Join-Path (Get-InstallHome) '.minimax' }
-    Install-ProfileDocumentHost -HostLabel 'MiniMax Code' -AgentsHome $hostHome -DocumentName 'AGENTS.md' -MergeComponent 'minimax-merge' -Mem0Url $Mem0Url
+    Install-ProfileDocumentHost -HostLabel 'MiniMax Code' -AgentsHome $hostHome -DocumentOptions @('--document-name', 'AGENTS.md') -MergeComponent 'minimax-merge' -Mem0Url $Mem0Url
 }
 
 function Install-ProfileWorkBuddy {
     param([AllowEmptyString()][string]$Mem0Url = '')
     $hostHome = if ($env:CODEBUDDY_CONFIG_DIR) { $env:CODEBUDDY_CONFIG_DIR }
                 else { Join-Path (Get-InstallHome) '.codebuddy' }
-    Install-ProfileDocumentHost -HostLabel 'WorkBuddy' -AgentsHome $hostHome -DocumentName 'CODEBUDDY.md' -MergeComponent 'workbuddy-merge' -Mem0Url $Mem0Url
+    Install-ProfileDocumentHost -HostLabel 'WorkBuddy' -AgentsHome $hostHome -DocumentOptions @('--document-name', 'CODEBUDDY.md') -MergeComponent 'workbuddy-merge' -Mem0Url $Mem0Url
+}
+
+function Install-ProfileAntigravity {
+    param([AllowEmptyString()][string]$Mem0Url = '')
+    $hostHome = Join-Path (Get-InstallHome) '.gemini/config'
+    Install-ProfileDocumentHost -HostLabel 'Antigravity' -AgentsHome $hostHome -DocumentOptions @('--antigravity-rule') -MergeComponent 'antigravity-merge' -Mem0Url $Mem0Url
 }
 
 function Invoke-InteractiveMain {
@@ -366,6 +372,7 @@ function Invoke-InteractiveMain {
     [Console]::Out.WriteLine('  3) Claude')
     [Console]::Out.WriteLine('  4) MiniMax Code (mcode)')
     [Console]::Out.WriteLine('  5) WorkBuddy')
+    [Console]::Out.WriteLine('  6) Antigravity')
     [Console]::Out.Write('Select agents (e.g. 1, 1 3, 1,2,3): ')
     $agentChoice = [Console]::In.ReadLine()
     if ($null -eq $agentChoice) { $agentChoice = '' }
@@ -380,6 +387,7 @@ function Invoke-InteractiveMain {
     $wantClaude = [bool]$selection.WantClaude
     $wantMinimax = [bool]$selection.WantMinimax
     $wantWorkBuddy = [bool]$selection.WantWorkBuddy
+    $wantAntigravity = [bool]$selection.WantAntigravity
 
     [Console]::Out.WriteLine('Install mode:')
     [Console]::Out.WriteLine('  1) Recommended full install')
@@ -408,12 +416,12 @@ function Invoke-InteractiveMain {
     $mem0Url = ''
 
     if ($modeChoice -eq '2') {
-        [Console]::Out.WriteLine('Component: deps | skills | audit-skills | graphify | agents | config | codex-merge | cursor-merge | claude-merge | minimax-merge | workbuddy-merge')
+        [Console]::Out.WriteLine('Component: deps | skills | audit-skills | graphify | agents | config | codex-merge | cursor-merge | claude-merge | minimax-merge | workbuddy-merge | antigravity-merge')
         [Console]::Out.Write('Component: ')
         $comp = [Console]::In.ReadLine()
         if ($null -eq $comp) { $comp = '' }
         switch ($comp) {
-            { $_ -in @('deps', 'skills', 'audit-skills', 'graphify', 'agents', 'config', 'codex-merge', 'cursor-merge', 'claude-merge', 'minimax-merge', 'workbuddy-merge') } {
+            { $_ -in @('deps', 'skills', 'audit-skills', 'graphify', 'agents', 'config', 'codex-merge', 'cursor-merge', 'claude-merge', 'minimax-merge', 'workbuddy-merge', 'antigravity-merge') } {
                 $extra = [System.Collections.Generic.List[string]]::new()
                 if ($comp -like '*-merge') {
                     if (-not [string]::IsNullOrEmpty($projectRoot)) {
@@ -465,6 +473,9 @@ function Invoke-InteractiveMain {
         $hostHome = if ($env:CODEBUDDY_CONFIG_DIR) { $env:CODEBUDDY_CONFIG_DIR } else { Join-Path (Get-InstallHome) '.codebuddy' }
         [Console]::Out.WriteLine("- WorkBuddy: $hostHome/{skills,config,CODEBUDDY.md} + native MCP")
     }
+    if ($wantAntigravity) {
+        [Console]::Out.WriteLine('- Antigravity: ~/.gemini/config/{skills,config,rules/ai-workflow-global.md,mcp_config.json}')
+    }
     if (-not [string]::IsNullOrEmpty($projectRoot)) {
         [Console]::Out.WriteLine("- Project root: $projectRoot")
     } else {
@@ -497,12 +508,17 @@ function Invoke-InteractiveMain {
         [Console]::Out.WriteLine('=== Installing WorkBuddy profile ===')
         Install-ProfileWorkBuddy -Mem0Url $mem0Url
     }
+    if ($wantAntigravity) {
+        [Console]::Out.WriteLine('=== Installing Antigravity profile ===')
+        Install-ProfileAntigravity -Mem0Url $mem0Url
+    }
     $auditArgs = @()
     if ($wantCodex) { $auditArgs += @('--host', 'codex') }
     if ($wantCursor) { $auditArgs += @('--host', 'cursor') }
     if ($wantClaude) { $auditArgs += @('--host', 'claude') }
     if ($wantMinimax) { $auditArgs += @('--host', 'minimax') }
     if ($wantWorkBuddy) { $auditArgs += @('--host', 'workbuddy') }
+    if ($wantAntigravity) { $auditArgs += @('--host', 'antigravity') }
     Invoke-InstallComponent audit-skills @auditArgs
     [Console]::Out.WriteLine('Done.')
 }
@@ -526,7 +542,7 @@ if ($argv.Count -gt 1) {
 }
 
 switch ($component) {
-    { $_ -in @('deps', 'skills', 'audit-skills', 'graphify', 'agents', 'config', 'codex-merge', 'cursor-merge', 'claude-merge', 'minimax-merge', 'workbuddy-merge') } {
+    { $_ -in @('deps', 'skills', 'audit-skills', 'graphify', 'agents', 'config', 'codex-merge', 'cursor-merge', 'claude-merge', 'minimax-merge', 'workbuddy-merge', 'antigravity-merge') } {
         Invoke-InstallComponent $component @rest
     }
     { $_ -in @('--help', '-h', 'help') } {

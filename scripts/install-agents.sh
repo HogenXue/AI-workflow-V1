@@ -3,7 +3,7 @@
 set -euo pipefail
 
 usage() {
-  printf '%s\n' 'Usage: install-agents.sh [--dry-run|--apply] [--agents-home PATH] [--document-name NAME] [--no-hooks-feature] [--backup-dir PATH]' >&2
+  printf '%s\n' 'Usage: install-agents.sh [--dry-run|--apply] [--agents-home PATH] [--document-name NAME | --antigravity-rule] [--no-hooks-feature] [--backup-dir PATH]' >&2
 }
 
 fail_usage() {
@@ -17,8 +17,9 @@ root_dir="$(cd "$script_dir/.." && pwd)"
 # shellcheck source=install-lib.sh
 source "$script_dir/install-lib.sh"
 source_file="$root_dir/agents/AGENTS.global.md"
-agents_home="${CODEX_HOME:-$HOME/.codex}"
-document_name="AGENTS.md"
+agents_home=""
+document_name=""
+antigravity_rule=0
 no_hooks_feature=0
 backup_dir=""
 mode="dry-run"
@@ -54,6 +55,7 @@ while (($#)); do
       document_name="$2"
       shift
       ;;
+    --antigravity-rule) antigravity_rule=1 ;;
     --no-hooks-feature) no_hooks_feature=1 ;;
     --help|-h)
       usage
@@ -71,13 +73,29 @@ if [[ ! -f "$source_file" ]]; then
   exit 1
 fi
 
+if ((antigravity_rule)); then
+  [[ -z "$document_name" ]] || fail_usage '--antigravity-rule and --document-name cannot be used together'
+  agents_home="${agents_home:-$HOME/.gemini/config}"
+  document_dir="$agents_home/rules"
+  document_name="ai-workflow-global.md"
+  no_hooks_feature=1
+else
+  agents_home="${agents_home:-${CODEX_HOME:-$HOME/.codex}}"
+  document_dir="$agents_home"
+  document_name="${document_name:-AGENTS.md}"
+fi
+
 # Reject path separators so document stays under agents-home.
 if [[ "$document_name" == *"/"* || "$document_name" == *"\\"* ]]; then
   printf 'ERROR: --document-name must be a bare filename, got: %s\n' "$document_name" >&2
   exit 2
 fi
 
-target_file="$agents_home/$document_name"
+target_file="$document_dir/$document_name"
+if ((antigravity_rule)) && [[ -d "$target_file" ]]; then
+  printf 'ERROR: rule target is a directory: %s\n' "$target_file" >&2
+  exit 1
+fi
 if [[ -z "$backup_dir" ]]; then
   backup_dir="$agents_home/.ai-workflow-backups"
 fi
@@ -87,11 +105,17 @@ if ((no_hooks_feature == 0)) && [[ "$document_name" == AGENTS.md && -s "$agents_
 fi
 
 if [[ "$mode" == 'dry-run' ]]; then
-  printf 'DRY-RUN: would copy %s -> %s\n' "$source_file" "$target_file"
+  if ((antigravity_rule)); then
+    printf 'DRY-RUN: would render Antigravity rule from %s -> %s\n' "$source_file" "$target_file"
+  else
+    printf 'DRY-RUN: would copy %s -> %s\n' "$source_file" "$target_file"
+  fi
   if [[ -e "$target_file" || -L "$target_file" ]]; then
     printf 'DRY-RUN: would back up %s as %s/%s.<UTC timestamp>.bak\n' "$target_file" "$backup_dir" "$document_name"
   fi
-  if ((no_hooks_feature == 0)); then
+  if ((antigravity_rule)); then
+    exit 0
+  elif ((no_hooks_feature == 0)); then
     printf '%s\n' 'DRY-RUN: preserving config.toml and native hook settings'
   else
     printf '%s\n' 'DRY-RUN: skipping config.toml hooks feature (--no-hooks-feature)'
@@ -99,7 +123,7 @@ if [[ "$mode" == 'dry-run' ]]; then
   exit 0
 fi
 
-mkdir -p "$agents_home" || { printf 'ERROR: could not create agents home: %s\n' "$agents_home" >&2; exit 1; }
+mkdir -p "$document_dir" || { printf 'ERROR: could not create instruction directory: %s\n' "$document_dir" >&2; exit 1; }
 
 agents_backup_available=0
 if [[ -e "$target_file" || -L "$target_file" ]]; then
@@ -111,7 +135,16 @@ if [[ -e "$target_file" || -L "$target_file" ]]; then
   fi
 fi
 
-if ! cp "$source_file" "$target_file"; then
+write_status=0
+if ((antigravity_rule)); then
+  {
+    printf '%s\n' '---' 'trigger: always_on' 'description: AI-workflow instructions' '---' '' &&
+      cat "$source_file"
+  } > "$target_file" || write_status=$?
+else
+  cp "$source_file" "$target_file" || write_status=$?
+fi
+if ((write_status)); then
   if ((agents_backup_available)); then
     install_lib_restore_backup "$agents_backup_path" "$target_file" || true
   else

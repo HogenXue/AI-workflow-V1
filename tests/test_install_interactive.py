@@ -1161,7 +1161,7 @@ class InteractiveInstallTests(unittest.TestCase):
             'case "$1" in\n'
             "  ok)\n"
             '    parse_agent_selection "$2"\n'
-            '    printf \'codex=%s cursor=%s claude=%s minimax=%s workbuddy=%s\\n\' "$want_codex" "$want_cursor" "$want_claude" "$want_minimax" "$want_workbuddy"\n'
+            '    printf \'codex=%s cursor=%s claude=%s minimax=%s workbuddy=%s antigravity=%s\\n\' "$want_codex" "$want_cursor" "$want_claude" "$want_minimax" "$want_workbuddy" "$want_antigravity"\n'
             "    ;;\n"
             "  bad)\n"
             '    if parse_agent_selection "$2"; then\n'
@@ -1173,13 +1173,14 @@ class InteractiveInstallTests(unittest.TestCase):
             encoding="utf-8",
         )
         cases = [
-            ("1", "codex=1 cursor=0 claude=0 minimax=0 workbuddy=0"),
-            ("1 3", "codex=1 cursor=0 claude=1 minimax=0 workbuddy=0"),
-            ("1,2,3", "codex=1 cursor=1 claude=1 minimax=0 workbuddy=0"),
-            ("2,2", "codex=0 cursor=1 claude=0 minimax=0 workbuddy=0"),
-            ("4", "codex=0 cursor=0 claude=0 minimax=1 workbuddy=0"),
-            ("4,5,5", "codex=0 cursor=0 claude=0 minimax=1 workbuddy=1"),
-            ("1,2,3,4,5", "codex=1 cursor=1 claude=1 minimax=1 workbuddy=1"),
+            ("1", "codex=1 cursor=0 claude=0 minimax=0 workbuddy=0 antigravity=0"),
+            ("1 3", "codex=1 cursor=0 claude=1 minimax=0 workbuddy=0 antigravity=0"),
+            ("1,2,3", "codex=1 cursor=1 claude=1 minimax=0 workbuddy=0 antigravity=0"),
+            ("2,2", "codex=0 cursor=1 claude=0 minimax=0 workbuddy=0 antigravity=0"),
+            ("4", "codex=0 cursor=0 claude=0 minimax=1 workbuddy=0 antigravity=0"),
+            ("4,5,5", "codex=0 cursor=0 claude=0 minimax=1 workbuddy=1 antigravity=0"),
+            ("6,6", "codex=0 cursor=0 claude=0 minimax=0 workbuddy=0 antigravity=1"),
+            ("1,2,3,4,5,6", "codex=1 cursor=1 claude=1 minimax=1 workbuddy=1 antigravity=1"),
         ]
         for raw, expected in cases:
             with self.subTest(raw=raw):
@@ -1191,7 +1192,7 @@ class InteractiveInstallTests(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.strip(), expected)
-        for raw in ("", "6", "1 9", "x"):
+        for raw in ("", "7", "1 9", "x"):
             with self.subTest(bad=raw):
                 result = subprocess.run(
                     ["bash", str(harness), "bad", raw],

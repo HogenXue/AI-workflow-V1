@@ -74,6 +74,38 @@ class SkillCatalogTests(unittest.TestCase):
         self.assertNotEqual(run.returncode, 0)
         self.assertEqual(json.loads(run.stdout)["conflicts"][0]["name"], "code-review")
 
+    def test_antigravity_audit_requires_shared_root_and_checks_personal_aliases(self):
+        package = self.home / "package"
+        self.skill(package / "skills/code-review")
+        (package / "manifest.yaml").write_text(json.dumps({
+            "skills": ["code-review"], "default_install_mode": "copy",
+        }))
+        shared = self.home / ".gemini/config/skills"
+        other_roots = [self.home / ".gemini" / path for path in
+                       ("antigravity-cli/skills", "skills", "antigravity/skills")]
+        self.skill(other_roots[0] / "code-review")
+        args = ("audit", "--root", str(package), "--home", str(self.home),
+                "--host", "antigravity", "--json", "--require-complete", "--require-current")
+        cli_only = self.run_helper(*args)
+        self.assertEqual(cli_only.returncode, 1, cli_only.stderr + cli_only.stdout)
+        self.assertEqual(json.loads(cli_only.stdout)["hosts"]["antigravity"]["missing"], ["code-review"])
+
+        self.skill(shared / "code-review")
+        self.skill(shared / "archive/unused", body="Nested copy outside native discovery.")
+        both = self.run_helper(*args)
+        self.assertEqual(both.returncode, 0, both.stderr + both.stdout)
+        self.assertEqual(json.loads(both.stdout)["hosts"]["antigravity"]["missing"], [])
+
+        for path in other_roots[1:]:
+            self.skill(path / "other-review", body="Different personal copy.")
+        conflicts = self.run_helper(*args)
+        self.assertEqual(conflicts.returncode, 1, conflicts.stderr + conflicts.stdout)
+        report = json.loads(conflicts.stdout)
+        self.assertEqual(set(report["hosts"]["antigravity"]["roots"]), {str(shared), *map(str, other_roots)})
+        self.assertEqual(len(report["conflicts"]), 1)
+        self.assertEqual({Path(path).parent for path in report["conflicts"][0]["paths"]},
+                         {shared, *other_roots})
+
     def test_symlink_cycles_do_not_hide_a_managed_alias(self):
         target = self.home / "skills"
         source = self.skill(target / "code-review")

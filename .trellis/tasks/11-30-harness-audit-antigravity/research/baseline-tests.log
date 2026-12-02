@@ -1,0 +1,46 @@
+DEPENDENCIES: GitNexus, Trellis, Graphify
+DEPENDENCIES: GitNexus, Trellis, Graphify
+DEPENDENCIES: GitNexus, Trellis, Graphify
+DRY-RUN: npm install --global --engine-strict gitnexus@latest
+DRY-RUN: npm install --global --engine-strict @mindfoldhq/trellis@latest
+DRY-RUN: /Users/hogen/Projects/AI-workflow/AI-workflow-V1/.venv/bin/python -m venv /var/folders/zf/6xq8sgld2r97vwclszyjn5rc0000gn/T/tmpntaula4u/.agents/tools/graphify
+DRY-RUN: /var/folders/zf/6xq8sgld2r97vwclszyjn5rc0000gn/T/tmpntaula4u/.agents/tools/graphify/bin/python -m pip install graphifyy
+DEPENDENCIES: GitNexus, Trellis, Graphify
+SKIP: gitnexus already usable at existing-gitnexus
+SKIP: trellis already usable at existing-trellis
+SKIP: graphify already usable at existing-graphify
+PATH: .
+NOTE: CLI installation does not initialize projects or generate graphs. Add the reported directories to your shell PATH if needed.
+DEPENDENCIES: GitNexus, Trellis, Graphify
+SKIP: gitnexus already usable at existing-gitnexus
+SKIP: trellis already usable at existing-trellis
+DEPENDENCIES: GitNexus, Trellis, Graphify
+DEPENDENCIES: GitNexus, Trellis, Graphify
+DEPENDENCIES: GitNexus, Trellis, Graphify
+SKIP: gitnexus already usable at existing-gitnexus
+SKIP: trellis already usable at existing-trellis
+SKIP: graphify already usable at /var/folders/zf/6xq8sgld2r97vwclszyjn5rc0000gn/T/tmpa0k9dwnl/.agents/tools/graphify/bin/graphify
+PATH: .
+PATH: /var/folders/zf/6xq8sgld2r97vwclszyjn5rc0000gn/T/tmpa0k9dwnl/.agents/tools/graphify/bin
+NOTE: CLI installation does not initialize projects or generate graphs. Add the reported directories to your shell PATH if needed.
+DEPENDENCIES: GitNexus, Trellis, Graphify
+DEPENDENCIES: GitNexus, Trellis, Graphify
+INSTALLED: gitnexus -> /var/folders/zf/6xq8sgld2r97vwclszyjn5rc0000gn/T/tmpqumdb1yc/npm/bin/gitnexus
+INSTALLED: trellis -> /var/folders/zf/6xq8sgld2r97vwclszyjn5rc0000gn/T/tmpqumdb1yc/npm/bin/trellis
+INSTALLED: graphify -> /var/folders/zf/6xq8sgld2r97vwclszyjn5rc0000gn/T/tmpqumdb1yc/.agents/tools/graphify/bin/graphify
+PATH: /var/folders/zf/6xq8sgld2r97vwclszyjn5rc0000gn/T/tmpqumdb1yc/npm/bin
+PATH: /var/folders/zf/6xq8sgld2r97vwclszyjn5rc0000gn/T/tmpqumdb1yc/.agents/tools/graphify/bin
+NOTE: CLI installation does not initialize projects or generate graphs. Add the reported directories to your shell PATH if needed.
+DEPENDENCIES: GitNexus, Trellis, Graphify
+SKIP: gitnexus already usable at recovered-gitnexus
+SKIP: trellis already usable at recovered-trellis
+SKIP: graphify already usable at existing-graphify
+PATH: .
+NOTE: CLI installation does not initialize projects or generate graphs. Add the reported directories to your shell PATH if needed.
+DEPENDENCIES: GitNexus, Trellis, Graphify
+DEPENDENCIES: GitNexus, Trellis, Graphify
+----------------------------------------------------------------------
+Ran 318 tests in 37.032s
+
+OK (skipped=85)
+ADD: mcp_servers.mem0

@@ -7,9 +7,9 @@
 ## Overview
 
 This layer covers the AI-workflow installer surface: interactive `install.sh` / `install.ps1`,
-Codex/Cursor/Claude/MiniMax Code/WorkBuddy profile pairing, MCP merge, and explicit project-root rules. Load these specs before
+Codex/Cursor/Claude/MiniMax Code/WorkBuddy/Antigravity profile pairing, MCP merge, and explicit project-root rules. Load these specs before
 changing installer scripts, merge helpers, or packaged templates under `trellis/codex/` /
-`trellis/cursor/` / `trellis/claude/` / `trellis/minimax/` / `trellis/workbuddy/`.
+`trellis/cursor/` / `trellis/claude/` / `trellis/minimax/` / `trellis/workbuddy/` / `trellis/antigravity/`.
 
 **Dual implementation**: bash (`install*.sh`) is the macOS/Linux entry; PowerShell 7+ (`pwsh`,
 `install*.ps1` + `install.cmd`) is the Windows-native peer. Behavioral contracts are shared; when a
@@ -47,6 +47,7 @@ Before changing installer or host-merge code:
 - [ ] MCP format matches host; HTTP is limited to the exact loopback hosts and explicit RFC1918/ULA CIDRs in Installer Contracts; public, non-loopback DNS and other special-use HTTP hosts are rejected
 - [ ] Claude merge targets `~/.claude.json` `mcpServers` only and preserves other JSON keys
 - [ ] MiniMax/WorkBuddy use native `type` fields and supported home/file precedence; preview creates no files
+- [ ] Antigravity uses `serverUrl`, a dedicated always-on rule, and the shared App/CLI/IDE Skill root
 - [ ] Non-TTY `install.sh` / `install.ps1` with no args still exits `2` with usage
 - [ ] Contract-affecting edits land in both bash and PS (or an explicit exemption is documented)
 

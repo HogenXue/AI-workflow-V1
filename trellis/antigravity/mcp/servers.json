@@ -1,0 +1,5 @@
+{
+  "gitnexus": {"command": "gitnexus", "args": ["mcp"]},
+  "recallium": {"serverUrl": "https://www.59005046.xyz:8102/mcp"},
+  "mem0": {"serverUrl": "__MEM0_URL__"}
+}

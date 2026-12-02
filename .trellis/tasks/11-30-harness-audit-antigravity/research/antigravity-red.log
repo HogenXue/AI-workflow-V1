@@ -1,0 +1,129 @@
+test_antigravity_native_transport_and_opt_in_mem0 (test_install_new_hosts.BashNewHostMergeTests.test_antigravity_native_transport_and_opt_in_mem0) ... FAIL
+test_antigravity_native_transport_and_opt_in_mem0 (test_install_new_hosts.PowerShellNewHostMergeTests.test_antigravity_native_transport_and_opt_in_mem0) ... FAIL
+test_antigravity_interactive_confirm_preserves_or_replaces_both_url_spellings (test_mcp_native_formats.NativeMcpFormatsTests.test_antigravity_interactive_confirm_preserves_or_replaces_both_url_spellings) ... 
+  test_antigravity_interactive_confirm_preserves_or_replaces_both_url_spellings (test_mcp_native_formats.NativeMcpFormatsTests.test_antigravity_interactive_confirm_preserves_or_replaces_both_url_spellings) (key='serverUrl') ... FAIL
+  test_antigravity_interactive_confirm_preserves_or_replaces_both_url_spellings (test_mcp_native_formats.NativeMcpFormatsTests.test_antigravity_interactive_confirm_preserves_or_replaces_both_url_spellings) (key='url') ... FAIL
+test_antigravity_audit_requires_shared_root_and_checks_personal_aliases (test_skill_catalog.SkillCatalogTests.test_antigravity_audit_requires_shared_root_and_checks_personal_aliases) ... FAIL
+test_new_profiles_route_native_roots_and_documents (test_install_wizard.BashWizardTests.test_new_profiles_route_native_roots_and_documents) ... 
+  test_new_profiles_route_native_roots_and_documents (test_install_wizard.BashWizardTests.test_new_profiles_route_native_roots_and_documents) (host='antigravity') ... FAIL
+test_new_profiles_route_native_roots_and_documents (test_install_wizard.PowerShellWizardTests.test_new_profiles_route_native_roots_and_documents) ... 
+  test_new_profiles_route_native_roots_and_documents (test_install_wizard.PowerShellWizardTests.test_new_profiles_route_native_roots_and_documents) (host='antigravity') ... FAIL
+
+======================================================================
+FAIL: test_antigravity_native_transport_and_opt_in_mem0 (test_install_new_hosts.BashNewHostMergeTests.test_antigravity_native_transport_and_opt_in_mem0)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hogen/Projects/AI-workflow/AI-workflow-V1/tests/test_install_new_hosts.py", line 65, in test_antigravity_native_transport_and_opt_in_mem0
+    self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 2 != 0 : ERROR: unknown installer component: antigravity-merge
+Usage: install.sh <deps|skills|audit-skills|graphify|agents|config|codex-merge|cursor-merge|claude-merge|minimax-merge|workbuddy-merge> [component options]
+       install.sh   # interactive (TTY only)
+
+Run "install.sh <component> --help" for component-specific options.
+Non-TTY with no args prints usage and exits 2.
+
+
+======================================================================
+FAIL: test_antigravity_native_transport_and_opt_in_mem0 (test_install_new_hosts.PowerShellNewHostMergeTests.test_antigravity_native_transport_and_opt_in_mem0)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hogen/Projects/AI-workflow/AI-workflow-V1/tests/test_install_new_hosts.py", line 65, in test_antigravity_native_transport_and_opt_in_mem0
+    self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 2 != 0 : ERROR: unknown installer component: antigravity-merge
+Usage: install.ps1 <deps|skills|audit-skills|graphify|agents|config|codex-merge|cursor-merge|claude-merge|minimax-merge|workbuddy-merge> [component options]
+       install.ps1   # interactive (TTY only)
+
+Run "install.ps1 <component> --help" for component-specific options.
+Non-TTY with no args prints usage and exits 2.
+
+
+======================================================================
+FAIL: test_antigravity_interactive_confirm_preserves_or_replaces_both_url_spellings (test_mcp_native_formats.NativeMcpFormatsTests.test_antigravity_interactive_confirm_preserves_or_replaces_both_url_spellings) (key='serverUrl')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hogen/Projects/AI-workflow/AI-workflow-V1/tests/test_mcp_native_formats.py", line 191, in test_antigravity_interactive_confirm_preserves_or_replaces_both_url_spellings
+    self.assert_success(keep)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/hogen/Projects/AI-workflow/AI-workflow-V1/tests/test_mcp_native_formats.py", line 51, in assert_success
+    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 2 != 0 : usage: merge_host_mcp.py [-h] --host {codex,cursor,claude,minimax,workbuddy}
+                         --target TARGET --fragments FRAGMENTS
+                         [--policy {keep,overwrite,ask}] [--mem0-url MEM0_URL]
+                         [--interactive] [--dry-run]
+merge_host_mcp.py: error: argument --host: invalid choice: 'antigravity' (choose from codex, cursor, claude, minimax, workbuddy)
+
+
+======================================================================
+FAIL: test_antigravity_interactive_confirm_preserves_or_replaces_both_url_spellings (test_mcp_native_formats.NativeMcpFormatsTests.test_antigravity_interactive_confirm_preserves_or_replaces_both_url_spellings) (key='url')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hogen/Projects/AI-workflow/AI-workflow-V1/tests/test_mcp_native_formats.py", line 191, in test_antigravity_interactive_confirm_preserves_or_replaces_both_url_spellings
+    self.assert_success(keep)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/hogen/Projects/AI-workflow/AI-workflow-V1/tests/test_mcp_native_formats.py", line 51, in assert_success
+    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 2 != 0 : usage: merge_host_mcp.py [-h] --host {codex,cursor,claude,minimax,workbuddy}
+                         --target TARGET --fragments FRAGMENTS
+                         [--policy {keep,overwrite,ask}] [--mem0-url MEM0_URL]
+                         [--interactive] [--dry-run]
+merge_host_mcp.py: error: argument --host: invalid choice: 'antigravity' (choose from codex, cursor, claude, minimax, workbuddy)
+
+
+======================================================================
+FAIL: test_antigravity_audit_requires_shared_root_and_checks_personal_aliases (test_skill_catalog.SkillCatalogTests.test_antigravity_audit_requires_shared_root_and_checks_personal_aliases)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hogen/Projects/AI-workflow/AI-workflow-V1/tests/test_skill_catalog.py", line 90, in test_antigravity_audit_requires_shared_root_and_checks_personal_aliases
+    self.assertEqual(cli_only.returncode, 1, cli_only.stderr + cli_only.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 2 != 1 : usage: skill_catalog.py [-h] [--root ROOT] [--field {names,mode,json}]
+                        [--target TARGET] [--other-root OTHER_ROOT]
+                        [--allow-other-root-prune] [--home HOME]
+                        [--host {all,codex,cursor,claude,minimax,workbuddy}]
+                        [--json] [--require-current] [--require-complete]
+                        {catalog,preflight,audit}
+skill_catalog.py: error: argument --host: invalid choice: 'antigravity' (choose from all, codex, cursor, claude, minimax, workbuddy)
+
+
+======================================================================
+FAIL: test_new_profiles_route_native_roots_and_documents (test_install_wizard.BashWizardTests.test_new_profiles_route_native_roots_and_documents) (host='antigravity')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hogen/Projects/AI-workflow/AI-workflow-V1/tests/test_install_wizard.py", line 120, in test_new_profiles_route_native_roots_and_documents
+    self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 2 != 0 : ERROR: invalid agent choice
+AI-workflow installer
+Select target agent(s):
+  1) Codex
+  2) Cursor
+  3) Claude
+  4) MiniMax Code (mcode)
+  5) WorkBuddy
+Select agents (e.g. 1, 1 3, 1,2,3): 
+
+======================================================================
+FAIL: test_new_profiles_route_native_roots_and_documents (test_install_wizard.PowerShellWizardTests.test_new_profiles_route_native_roots_and_documents) (host='antigravity')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/hogen/Projects/AI-workflow/AI-workflow-V1/tests/test_install_wizard.py", line 120, in test_new_profiles_route_native_roots_and_documents
+    self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 2 != 0 : ERROR: invalid agent choice
+AI-workflow installer
+Select target agent(s):
+  1) Codex
+  2) Cursor
+  3) Claude
+  4) MiniMax Code (mcode)
+  5) WorkBuddy
+Select agents (e.g. 1, 1 3, 1,2,3): 
+
+----------------------------------------------------------------------
+Ran 6 tests in 4.226s
+
+FAILED (failures=7)

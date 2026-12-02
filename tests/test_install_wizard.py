@@ -11,7 +11,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-COMPONENTS = ("deps", "skills", "audit-skills", "graphify", "config", "agents", "codex-merge", "cursor-merge", "claude-merge", "minimax-merge", "workbuddy-merge")
+COMPONENTS = ("deps", "skills", "audit-skills", "graphify", "config", "agents", "codex-merge", "cursor-merge", "claude-merge", "minimax-merge", "workbuddy-merge", "antigravity-merge")
 
 
 class WizardHarness:
@@ -113,11 +113,12 @@ class WizardHarness:
         for choice, host, directory, document in (
             ("4", "minimax", ".minimax", "AGENTS.md"),
             ("5", "workbuddy", ".codebuddy", "CODEBUDDY.md"),
+            ("6", "antigravity", ".gemini/config", "--antigravity-rule"),
         ):
             with self.subTest(host=host):
                 result = self.run_wizard(f"{choice}\n1\ny\n")
                 self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-                for component in ("deps", "skills", "config", "agents", f"{host}-merge"):
+                for component in ("deps", "skills", "config", "agents", f"{host}-merge", "audit-skills"):
                     self.assertIn(f"CALLED:{component}", result.stdout)
                 for path in ("skills", "config"):
                     self.assertIn(self.output_path(self.home / directory / path), result.stdout)
@@ -129,12 +130,14 @@ class WizardHarness:
                 self.assertIn("Done.", result.stdout)
 
     def test_new_profile_multiselect_and_failure_stop(self) -> None:
-        result = self.run_wizard("4,5\n1\ny\n")
+        result = self.run_wizard("4,5,6\n1\ny\n")
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         self.assertLess(result.stdout.index("CALLED:minimax-merge"), result.stdout.index("CALLED:workbuddy-merge"))
-        result = self.run_wizard("4 5\n1\ny\n", failure="minimax-merge")
+        self.assertLess(result.stdout.index("CALLED:workbuddy-merge"), result.stdout.index("CALLED:antigravity-merge"))
+        result = self.run_wizard("4 5 6\n1\ny\n", failure="minimax-merge")
         self.assertEqual(result.returncode, 37, result.stderr + result.stdout)
         self.assertNotIn("CALLED:workbuddy-merge", result.stdout)
+        self.assertNotIn("CALLED:antigravity-merge", result.stdout)
         self.assertNotIn("Done.", result.stdout)
 
     def test_dependency_failure_stops_before_profile_writes(self) -> None:
@@ -176,9 +179,11 @@ class WizardHarness:
         self.assertIn("Done.", result.stdout)
 
     def test_single_component_failure_propagates(self) -> None:
-        result = self.run_wizard("3\n2\nconfig\n", failure="config")
-        self.assertEqual(result.returncode, 37, result.stderr + result.stdout)
-        self.assertNotIn("Done.", result.stdout)
+        for choice, component in (("3", "config"), ("6", "antigravity-merge")):
+            with self.subTest(component=component):
+                result = self.run_wizard(f"{choice}\n2\n{component}\n", failure=component)
+                self.assertEqual(result.returncode, 37, result.stderr + result.stdout)
+                self.assertNotIn("Done.", result.stdout)
 
     def test_declined_dangling_roots_skip_skills_and_config(self) -> None:
         parent = self.home / ".claude"
