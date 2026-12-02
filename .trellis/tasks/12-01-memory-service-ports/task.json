@@ -1,0 +1,33 @@
+{
+  "id": "memory-service-ports",
+  "name": "memory-service-ports",
+  "title": "Correct packaged Mem0 and Recallium service ports",
+  "description": "Set Mem0 defaults to HTTPS port 8103, keep Recallium on 8102 across five native host templates; update docs and verify existing endpoint preservation.",
+  "status": "in_progress",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "hogen",
+  "assignee": "hogen",
+  "createdAt": "2026-12-01",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [
+    "trellis/codex/mcp/mem0.toml",
+    "trellis/cursor/mcp/servers.json",
+    "trellis/claude/mcp/servers.json",
+    "trellis/minimax/mcp/servers.json",
+    "trellis/workbuddy/mcp/servers.json",
+    "tests/test_mcp_defaults.py"
+  ],
+  "notes": "Confirmed default Mem08103/Recallium8102; tests and keep/override semantics pass. Included as a dependency of user-authorized Antigravity publication.",
+  "meta": {}
+}

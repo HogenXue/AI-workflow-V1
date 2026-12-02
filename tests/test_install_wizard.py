@@ -140,6 +140,24 @@ class WizardHarness:
         self.assertNotIn("CALLED:antigravity-merge", result.stdout)
         self.assertNotIn("Done.", result.stdout)
 
+    def test_antigravity_profile_routes_native_rules_skills_and_mcp(self) -> None:
+        result = self.run_wizard("6,6\n1\ny\n")
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        native = self.home / '.gemini/config'
+        for path in (native / 'skills', native / 'config'):
+            self.assertIn(self.output_path(path), result.stdout)
+        self.assertIn('--antigravity-rule', result.stdout)
+        self.assertEqual(result.stdout.count('CALLED:antigravity-merge'), 1)
+        self.assertIn('antigravity', result.stdout)
+        self.assertNotIn('CALLED:graphify', result.stdout)
+        self.assertNotIn('Select project root', result.stdout)
+        self.assertIn('Done.', result.stdout)
+
+    def test_antigravity_failure_does_not_print_success(self) -> None:
+        result = self.run_wizard("6\n1\ny\n", failure='antigravity-merge')
+        self.assertEqual(result.returncode, 37, result.stderr + result.stdout)
+        self.assertNotIn('Done.', result.stdout)
+
     def test_dependency_failure_stops_before_profile_writes(self) -> None:
         result = self.run_wizard("1 3\n1\ny\n", failure="deps")
         self.assertEqual(result.returncode, 37, result.stderr + result.stdout)

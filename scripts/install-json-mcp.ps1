@@ -21,7 +21,8 @@ switch ($hostName) {
                     else { Join-Path $installHome '.codebuddy' }
     }
     'antigravity' {
-        $hostHome = Join-Path $installHome '.gemini/config'
+        $hostHome = if ($env:ANTIGRAVITY_HOME) { $env:ANTIGRAVITY_HOME }
+                    else { Join-Path $installHome '.gemini/config' }
     }
     default { [Console]::Error.WriteLine("ERROR: unsupported JSON MCP host: $hostName"); exit 2 }
 }

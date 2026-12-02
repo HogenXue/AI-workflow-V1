@@ -13,7 +13,7 @@ case "$host" in
   claude) host_home="$HOME/.claude" ;;
   minimax) host_home="${MINIMAX_DATA_DIR:-${MAVIS_DATA_DIR:-$HOME/.minimax}}" ;;
   workbuddy) host_home="${CODEBUDDY_CONFIG_DIR:-$HOME/.codebuddy}" ;;
-  antigravity) host_home="$HOME/.gemini/config" ;;
+  antigravity) host_home="${ANTIGRAVITY_HOME:-$HOME/.gemini/config}" ;;
   *) printf 'ERROR: unsupported JSON MCP host: %s\n' "$host" >&2; exit 2 ;;
 esac
 

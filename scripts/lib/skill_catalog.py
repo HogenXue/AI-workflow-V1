@@ -171,12 +171,13 @@ def host_roots(home: Path, host: str) -> list[Path]:
     codex = Path(os.environ.get("CODEX_HOME", str(home / ".codex"))) if real_home else home / ".codex"
     minimax = Path(os.environ.get("MINIMAX_DATA_DIR") or os.environ.get("MAVIS_DATA_DIR") or home / ".minimax") if real_home else home / ".minimax"
     buddy = Path(os.environ.get("CODEBUDDY_CONFIG_DIR") or home / ".codebuddy") if real_home else home / ".codebuddy"
+    antigravity = Path(os.environ.get("ANTIGRAVITY_HOME") or home / ".gemini/config") if real_home else home / ".gemini/config"
     roots = {"codex": [home / ".agents/skills", codex / "skills"],
              "cursor": [home / ".agents/skills", home / ".cursor/skills", home / ".claude/skills", codex / "skills"],
              "claude": [home / ".claude/skills"],
              "minimax": [minimax / "skills", home / ".claude/skills", codex / "skills", home / ".agents/skills"],
              "workbuddy": [buddy / "skills"],
-             "antigravity": [home / ".gemini/config/skills", home / ".gemini/antigravity-cli/skills",
+             "antigravity": [antigravity / "skills", home / ".gemini/antigravity-cli/skills",
                              home / ".gemini/skills", home / ".gemini/antigravity/skills"]}
     return list(dict.fromkeys(roots[host]))
 

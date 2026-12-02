@@ -105,7 +105,9 @@ if (-not (Test-Path -LiteralPath $sourceFile -PathType Leaf)) {
 
 if ($antigravityRule) {
     if ($documentName) { Fail-Usage '--antigravity-rule and --document-name cannot be used together' }
-    if (-not $agentsHome) { $agentsHome = Join-Path $installHome '.gemini/config' }
+    if (-not $agentsHome) {
+        $agentsHome = if ($env:ANTIGRAVITY_HOME) { $env:ANTIGRAVITY_HOME } else { Join-Path $installHome '.gemini/config' }
+    }
     $documentDir = Join-Path $agentsHome 'rules'
     $documentName = 'ai-workflow-global.md'
     $noHooksFeature = 1

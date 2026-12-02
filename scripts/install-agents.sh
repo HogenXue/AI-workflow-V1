@@ -75,7 +75,7 @@ fi
 
 if ((antigravity_rule)); then
   [[ -z "$document_name" ]] || fail_usage '--antigravity-rule and --document-name cannot be used together'
-  agents_home="${agents_home:-$HOME/.gemini/config}"
+  agents_home="${agents_home:-${ANTIGRAVITY_HOME:-$HOME/.gemini/config}}"
   document_dir="$agents_home/rules"
   document_name="ai-workflow-global.md"
   no_hooks_feature=1

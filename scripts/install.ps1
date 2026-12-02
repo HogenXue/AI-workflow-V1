@@ -1,4 +1,4 @@
-# PowerShell port of install.sh — interactive wizard + component dispatch + profiles.
+﻿# PowerShell port of install.sh — interactive wizard + component dispatch + profiles.
 # Requires PowerShell 7+ (pwsh). Dot-sources install-lib.ps1.
 
 Set-StrictMode -Version Latest
@@ -360,7 +360,8 @@ function Install-ProfileWorkBuddy {
 
 function Install-ProfileAntigravity {
     param([AllowEmptyString()][string]$Mem0Url = '')
-    $hostHome = Join-Path (Get-InstallHome) '.gemini/config'
+    $hostHome = if ($env:ANTIGRAVITY_HOME) { $env:ANTIGRAVITY_HOME }
+                else { Join-Path (Get-InstallHome) '.gemini/config' }
     Install-ProfileDocumentHost -HostLabel 'Antigravity' -AgentsHome $hostHome -DocumentOptions @('--antigravity-rule') -MergeComponent 'antigravity-merge' -Mem0Url $Mem0Url
 }
 

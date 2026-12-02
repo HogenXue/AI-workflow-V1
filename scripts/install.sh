@@ -299,7 +299,7 @@ install_profile_workbuddy() {
 }
 
 install_profile_antigravity() {
-  install_profile_document_host Antigravity "$HOME/.gemini/config" antigravity-merge "${1:-}" --antigravity-rule
+  install_profile_document_host Antigravity "${ANTIGRAVITY_HOME:-$HOME/.gemini/config}" antigravity-merge "${1:-}" --antigravity-rule
 }
 
 interactive_main() {
