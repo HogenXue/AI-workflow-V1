@@ -10,6 +10,8 @@ import sys
 import tempfile
 import unittest
 
+from scripts.lib.render_agents_doc import build_managed_block
+
 ROOT = Path(__file__).resolve().parents[1]
 HOST_OVERRIDES = ('CODEX_HOME', 'CURSOR_MCP_FILE', 'CLAUDE_MCP_FILE', 'MINIMAX_DATA_DIR',
                   'MAVIS_DATA_DIR', 'CODEBUDDY_CONFIG_DIR', 'TRELLIS_TASK_DIR', 'TRELLIS_SESSION_ID')
@@ -76,7 +78,10 @@ class HostPreservationMixin:
         self.assertEqual(override.read_text(), 'Personal override\n')
         self.assertIn('effective global instruction file', result.stdout)
         self.assertIn('remains shadowed', result.stdout)
-        self.assertEqual((codex / 'AGENTS.md').read_bytes(), (ROOT / 'agents/AGENTS.global.md').read_bytes())
+        self.assertEqual(
+            (codex / 'AGENTS.md').read_text(encoding='utf-8'),
+            build_managed_block((ROOT / 'agents/AGENTS.global.md').read_text(encoding='utf-8')),
+        )
 
     def test_agents_do_not_create_config_to_enable_hooks(self):
         self.assert_ok(self.run_install('agents', '--apply'))

@@ -24,8 +24,9 @@ requiring Git Bash.
   (`ERROR:` / `SKIP:` / `BACKUP:` / `INSTALLED:` / `CONFLICT:` / `DRY-RUN:`) must stay aligned.
 - **Drift rule**: when an installer contract changes, update bash **and** PowerShell in the same
   change set, or document an explicit exemption in the PR / task notes.
-- CI: ubuntu/macos run Skill validation and the unittest suite directly; `windows-latest` runs
-  `tests/test_install_*_ps.py` with `pwsh` verified on the runner.
+- CI: ubuntu/macos and `windows-latest` run Skill validation (`scripts/validate-all-skills.py`) and
+  full unittest discovery (`python -m unittest discover -s tests -v`), with POSIX-only Bash suites
+  explicitly skipped on Windows and `pwsh` verified on the runner.
 
 **Symlinks / `--link`**: creating or preserving dangling reparse points on Windows requires
 Developer Mode or `SeCreateSymbolicLinkPrivilege`. PS tests that need file symlinks probe privilege
@@ -243,7 +244,7 @@ References · [Customization discovery](https://antigravity.google/docs/customiz
 | Unknown agent / component | Usage + exit `2` |
 | MCP key conflict + policy `ask` | `CONFLICT: ...` stderr; exit `2` (need `--mcp-keep` / `--mcp-overwrite`) |
 | Existing project hooks/rules without `--replace` (non-interactive) | `CONFLICT: ...`; exit `1` |
-| Packaged `mem0` fragment without `--mem0-url` | Use the host template's default. Antigravity adds Mem0 only after receiving an explicit endpoint |
+| Packaged `recallium` / `mem0` fragment without `--recallium-url` / `--mem0-url` | All six host templates use explicit placeholders (`__RECALLIUM_URL__`, `__MEM0_URL__`); fresh installs skip unconfigured remote servers unless supplied via CLI flag or TTY prompt, while existing user URLs remain preserved |
 
 ### 5. Good / Base / Bad Cases
 
@@ -484,10 +485,11 @@ merge_host_mcp.py --interactive
 
 - Show each existing managed URL and default to keeping it.
 - Replace an existing URL after explicit confirmation. Show the proposed URL from
-  the host's fragment or `--mem0-url`. If the configured fragment has no URL,
-  prompt for one when the user confirms.
-- A fresh installation uses the packaged Mem0 default when supplied. Antigravity
-  uses the provided endpoint or offers a separate Mem0 URL prompt in a TTY.
+  `--recallium-url` / `--mem0-url` or any concrete fragment URL. Because packaged
+  templates use explicit placeholders (`__RECALLIUM_URL__`, `__MEM0_URL__`),
+  prompt for a new URL when the user confirms replacement without a CLI override.
+- Fresh installations skip unconfigured placeholder remote servers in non-interactive
+  mode, and offer per-server `Add <Host> <server> URL now?` prompts in a TTY.
 - Resolve each selected host profile independently.
 - Existing command/args entries continue to use the host's ordinary `--mcp-keep` / `--mcp-overwrite` policy.
 - Component and non-TTY calls never read stdin unless their shell entrypoint has confirmed an interactive TTY.
@@ -537,9 +539,16 @@ Replace ... with https://packaged.example/mcp? [y/N]: n
 KEEP: mcp_servers.recallium
 
 Existing Codex mem0 URL: https://old.example/mem0
-Replace ... with https://www.59005046.xyz:8102/mcp? [y/N]: y
+Replace ... with https://mem0.example.com/mcp? [y/N]: y
 OVERWRITE: mcp_servers.mem0
 ```
+
+## Convention: Managed block global rules, on-demand MCP backup, and Python discovery
+
+- `install-agents.sh` / `install-agents.ps1` delegate document rendering to `scripts/lib/render_agents_doc.py`. For `AGENTS.md`, `CLAUDE.md`, and `CODEBUDDY.md`, package instructions are wrapped in `<!-- AI-WORKFLOW:START -->` / `<!-- AI-WORKFLOW:END -->`. Refreshes replace only the managed block, preserve custom text outside the block, upgrade unmodified legacy template files without duplication, fail closed on malformed/duplicate markers before backup or mutation, and return `UNCHANGED` without creating redundant `.bak` files when bytes match. Antigravity `--antigravity-rule` continues writing standalone `rules/ai-workflow-global.md`.
+- `install-claude-merge.{sh,ps1}` are thin wrappers over `install-json-mcp.{sh,ps1} claude`, sharing JSON validation, `--recallium-url` / `--mem0-url` forwarding, and default `~/.claude/.ai-workflow-backups` backup root contracts.
+- MCP backup creation in `scripts/lib/merge_host_mcp.py` (`--backup-dir`, `--backup-name`, `--backup-path-file`) is on-demand and atomic (exclusive `O_CREAT | O_EXCL` lock + private staging directory + `os.replace`): `UNCHANGED` runs create no backup directory or `.bak` file; mutating runs back up before write and report the exact path so Codex/Cursor outer scripts still roll back MCP on downstream hook failure.
+- `install_lib_python` (`scripts/install-lib.sh`) and `Resolve-InstallLibPython` (`scripts/install-lib.ps1`) unify interpreter discovery: honor `AI_WORKFLOW_PYTHON`, preserve Bash `python3` test function shims, prefer PATH Python, and fall back to repository `.venv` when a required module such as `yaml` is missing from system Python.
 
 ## Convention: Timestamped backup names
 
@@ -612,9 +621,9 @@ validation. The config installer copies this runtime file with `defaults.yaml`.
 Trellis projects use their local `task.py` for task state and context validation,
 then run project-specific checks and record their actual results in the task.
 
-**CI contract**: Ubuntu and macOS run `scripts/validate-all-skills.py` and
-`python -m unittest discover -s tests` directly. Windows keeps the dedicated
-PowerShell installer suite.
+**CI contract**: Ubuntu, macOS, and Windows (`windows-latest`) run `scripts/validate-all-skills.py` and
+`python -m unittest discover -s tests -v` directly; POSIX-only Bash test classes skip on Windows while
+PowerShell and cross-platform suites execute natively.
 
 **Tests required**: Validate configuration consumer coverage, config component
 installation without the removed helper, native task context validation, and
@@ -645,8 +654,9 @@ the direct CI command references.
 **Manifest contract**: `manifest.yaml` lists only currently distributed Skill names. A renamed or removed
 workflow Skill is not silently deleted during an ordinary install. Add it to the installer's legacy list;
 `--prune-legacy` must preview the removal and, on execution, create a unique timestamped `.bak` before
-removing the old directory or symlink. The current 20-skill manifest includes the restored
-`grill-with-docs`, `grilling`, and `domain-modeling` plus the AIHero main flow/support capabilities.
+removing the old directory or symlink. The current 21-skill manifest includes the restored
+`grill-with-docs`, `grilling`, and `domain-modeling`, the AIHero main flow/support capabilities, `retro`,
+`setup-matt-pocock-skills`, and `humanizer`.
 Restored names must not remain in either shell's legacy list: `--replace --prune-legacy` backs up and
 replaces them normally, never removes the newly installed directories. Remaining legacy names are
 `openspec`, `review`, `release`, and `karpathy-guidelines-zh`. Graphify remains a separately installed

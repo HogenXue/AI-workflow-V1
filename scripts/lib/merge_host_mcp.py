@@ -11,6 +11,7 @@ import json
 import math
 import os
 import re
+import shutil
 import sys
 import stat
 import tempfile
@@ -27,6 +28,10 @@ except ImportError:  # Python 3.10 remains supported when tomli is available.
 
 
 SERVERS = ("gitnexus", "recallium", "mem0")
+SERVER_PLACEHOLDERS = {
+    "recallium": "__RECALLIUM_URL__",
+    "mem0": "__MEM0_URL__",
+}
 LOOPBACK_HOSTS = frozenset(("localhost", "127.0.0.1", "::1"))
 PRIVATE_NETWORKS = tuple(
     ipaddress.ip_network(cidr)
@@ -96,6 +101,83 @@ def write_atomic(path: Path, content: str) -> None:
         if descriptor != -1:
             os.close(descriptor)
         tmp.unlink(missing_ok=True)
+
+
+def backup_file_atomic(target: Path, backup_dir: Path, backup_name: str) -> Path:
+    """Create a unique timestamped backup using exclusive lock reservation."""
+    target_real = os.path.realpath(str(target))
+    backup_real = os.path.realpath(str(backup_dir))
+    if backup_real == target_real or backup_real.startswith(target_real + os.sep):
+        raise OSError(f"backup directory must not be or lie inside target: {backup_dir}")
+    if backup_dir.exists() and not backup_dir.is_dir():
+        raise OSError(f"backup directory is not a directory: {backup_dir}")
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    suffix = 0
+    while True:
+        filename = (
+            f"{backup_name}.{timestamp}.bak"
+            if suffix == 0
+            else f"{backup_name}.{timestamp}.{suffix}.bak"
+        )
+        candidate = backup_dir / filename
+        lock_path = backup_dir / f".{filename}.lock"
+        try:
+            fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            os.close(fd)
+        except FileExistsError:
+            suffix += 1
+            continue
+        stage_dir: Path | None = None
+        try:
+            if candidate.exists() or candidate.is_symlink():
+                suffix += 1
+                continue
+            stage_dir = Path(tempfile.mkdtemp(prefix=".ai-workflow-stage.", dir=backup_dir))
+            staged = stage_dir / "payload"
+            if target.is_symlink():
+                os.symlink(os.readlink(target), staged)
+            else:
+                shutil.copy2(target, staged)
+            os.replace(staged, candidate)
+            print(f"BACKUP: {candidate}")
+            return candidate
+        finally:
+            if stage_dir is not None:
+                shutil.rmtree(stage_dir, ignore_errors=True)
+            lock_path.unlink(missing_ok=True)
+
+
+def finalize_write(
+    target: Path,
+    content: str,
+    *,
+    changed: bool,
+    dry_run: bool,
+    backup_dir: Path | None,
+    backup_name: str | None,
+    backup_path_file: Path | None,
+) -> int:
+    target_exists = target.exists() or target.is_symlink()
+    resolved_backup_name = backup_name or target.name
+    if dry_run:
+        if changed and target_exists and backup_dir is not None:
+            print(f"DRY-RUN: backup would use {backup_dir / resolved_backup_name}.<UTC timestamp>.bak")
+        if changed:
+            print(f"DRY-RUN: would update {target}")
+        else:
+            print(f"DRY-RUN: {target} unchanged")
+        return 0
+    if not changed:
+        print(f"UNCHANGED: {target}")
+        return 0
+    if target_exists and backup_dir is not None:
+        backup_path = backup_file_atomic(target, backup_dir, resolved_backup_name)
+        if backup_path_file is not None:
+            backup_path_file.write_text(str(backup_path) + "\n", encoding="utf-8")
+    write_atomic(target, content)
+    print(f"UPDATED: {target}")
+    return 0
 
 
 def parse_toml(text: str, location: str) -> dict:
@@ -315,19 +397,24 @@ def choose_existing_url(
     return True, replacement_url
 
 
-def load_fragment(path: Path, mem0_url: str | None) -> dict | None:
+def load_toml_fragment(path: Path) -> dict:
     document = parse_toml(read_text(path), str(path))
     servers = toml_servers(document, str(path))
     if set(document) != {"mcp_servers"} or set(servers) != {path.stem}:
         raise ValueError(f"{path}: fragment must define only mcp_servers.{path.stem}")
-    entry = copy.deepcopy(servers[path.stem])
-    if path.stem == "mem0" and mem0_url:
-        entry["url"] = mem0_url
-    if entry.get("url") == "__MEM0_URL__":
-        if not mem0_url:
-            print("SKIP: mcp_servers.mem0 (pass --mem0-url or answer TTY prompt)")
-            return None
-        entry["url"] = mem0_url
+    return copy.deepcopy(servers[path.stem])
+
+
+def load_fragment(path: Path, mem0_url: str | None, recallium_url: str | None = None) -> dict | None:
+    entry = load_toml_fragment(path)
+    overrides = {"mem0": mem0_url, "recallium": recallium_url}
+    override = overrides.get(path.stem)
+    placeholder = SERVER_PLACEHOLDERS.get(path.stem)
+    if override:
+        entry["url"] = override
+    elif placeholder and entry.get("url") == placeholder:
+        print(f"SKIP: mcp_servers.{path.stem} (pass --{path.stem}-url or answer TTY prompt)")
+        return None
     if "url" in entry:
         validate_mcp_url(entry["url"], f"mcp_servers.{path.stem}")
     return entry
@@ -340,10 +427,16 @@ def merge_codex_toml(
     mem0_url: str | None,
     interactive: bool,
     dry_run: bool,
+    recallium_url: str | None = None,
+    *,
+    backup_dir: Path | None = None,
+    backup_name: str | None = None,
+    backup_path_file: Path | None = None,
 ) -> int:
     text = read_text(target)
     document = parse_toml(text, str(target))
     servers = toml_servers(document, str(target))
+    overrides = {"mem0": mem0_url, "recallium": recallium_url}
     changed = False
     for server in SERVERS:
         fragment_path = fragments_dir / f"{server}.toml"
@@ -361,25 +454,33 @@ def merge_codex_toml(
             if policy == "ask":
                 print(f"CONFLICT: mcp_servers.{server} (use --mcp-keep or --mcp-overwrite)", file=sys.stderr)
                 return 2
-        fragment = load_fragment(fragment_path, mem0_url if server == "mem0" else None)
-        replacement_url = fragment.get("url") if fragment else None
+        raw_fragment = load_toml_fragment(fragment_path)
+        placeholder = SERVER_PLACEHOLDERS.get(server)
+        override = overrides.get(server)
+        template_url = raw_fragment.get("url")
+        is_placeholder = placeholder is not None and template_url == placeholder
+        proposed_url = override if override else (None if is_placeholder else template_url)
+
         if exists and current_url and interactive:
-            replace, replacement_url = choose_existing_url("Codex", server, current_url, replacement_url)
+            replace, chosen_url = choose_existing_url("Codex", server, current_url, proposed_url)
             if not replace:
                 print(f"KEEP: mcp_servers.{server}")
                 continue
-            if replacement_url:
-                validate_mcp_url(replacement_url, f"mcp_servers.{server}")
-                if fragment is None:
-                    fragment = {"url": replacement_url}
+            fragment = dict(raw_fragment)
+            if chosen_url is not None:
+                fragment["url"] = chosen_url
+        else:
+            fragment = dict(raw_fragment)
+            if override:
+                fragment["url"] = override
+            elif is_placeholder:
+                if not exists and interactive and prompt_yes_no(f"Add Codex {server} URL now?"):
+                    fragment["url"] = prompt_mcp_url("Codex", server)
                 else:
-                    fragment["url"] = replacement_url
-        if not exists and server == "mem0" and fragment is None and interactive:
-            if prompt_yes_no("Add Codex mem0 URL now?"):
-                mem0_url = prompt_mcp_url("Codex", server)
-                fragment = load_fragment(fragment_path, mem0_url)
-        if fragment is None:
-            continue
+                    print(f"SKIP: mcp_servers.{server} (pass --{server}-url or answer TTY prompt)")
+                    continue
+        if "url" in fragment:
+            validate_mcp_url(fragment["url"], f"mcp_servers.{server}")
         entry = merged_server_entry(current, fragment)
         expected = copy.deepcopy(document)
         expected.setdefault("mcp_servers", {})[server] = entry
@@ -391,14 +492,15 @@ def merge_codex_toml(
     # Reparse the complete planned transaction before the first filesystem write.
     if changed and not same_data(parse_toml(text, "proposed MCP configuration"), document):
         raise ValueError("TOML preservation check failed; no configuration was changed")
-    if dry_run:
-        print(f"DRY-RUN: would update {target}")
-    elif changed:
-        write_atomic(target, text)
-        print(f"UPDATED: {target}")
-    else:
-        print(f"UNCHANGED: {target}")
-    return 0
+    return finalize_write(
+        target,
+        text,
+        changed=changed,
+        dry_run=dry_run,
+        backup_dir=backup_dir,
+        backup_name=backup_name,
+        backup_path_file=backup_path_file,
+    )
 
 
 def unique_json_object(pairs):
@@ -483,6 +585,11 @@ def merge_json_mcp_servers(
     interactive: bool,
     dry_run: bool,
     host_label: str,
+    recallium_url: str | None = None,
+    *,
+    backup_dir: Path | None = None,
+    backup_name: str | None = None,
+    backup_path_file: Path | None = None,
 ) -> int:
     """Merge managed servers into a host's JSON mcpServers object."""
     is_antigravity = host_label == "Antigravity"
@@ -499,6 +606,7 @@ def merge_json_mcp_servers(
     servers = parse_json(read_text(fragment_file))
     if not isinstance(servers, dict):
         raise ValueError("MCP fragment must be a JSON object")
+    overrides = {"mem0": mem0_url, "recallium": recallium_url}
     changed = False
     for name in SERVERS:
         if name not in servers:
@@ -506,18 +614,30 @@ def merge_json_mcp_servers(
         if not isinstance(servers[name], dict):
             raise ValueError(f"MCP fragment entry {name} must be an object")
         entry = dict(servers[name])
+        exists = name in data["mcpServers"]
         existing_entry = data["mcpServers"].get(name)
         current = existing_entry if isinstance(existing_entry, dict) else None
         current_url = current.get(url_key) if current else None
         if is_antigravity and current and not (isinstance(current_url, str) and current_url):
             current_url = current.get("url")
-        replacement_url = entry.get(url_key)
-        if name == "mem0" and mem0_url:
-            replacement_url = mem0_url
+        has_current_url = isinstance(current_url, str) and bool(current_url)
+
+        if exists and not (has_current_url and interactive):
+            if policy == "keep":
+                print(f"KEEP: mcpServers.{name}")
+                continue
+            if policy == "ask":
+                print(f"CONFLICT: mcpServers.{name} (use --mcp-keep or --mcp-overwrite)", file=sys.stderr)
+                return 2
+
+        placeholder = SERVER_PLACEHOLDERS.get(name)
+        override = overrides.get(name)
+        template_url = entry.get(url_key)
+        is_placeholder = placeholder is not None and template_url == placeholder
+        replacement_url = override if override else (None if is_placeholder else template_url)
         interactive_url_replaced = False
-        if replacement_url == "__MEM0_URL__":
-            replacement_url = mem0_url
-        if isinstance(current_url, str) and current_url and interactive:
+
+        if has_current_url and interactive:
             replace, replacement_url = choose_existing_url(
                 host_label, name, current_url, replacement_url
             )
@@ -525,53 +645,49 @@ def merge_json_mcp_servers(
                 print(f"KEEP: mcpServers.{name}")
                 continue
             interactive_url_replaced = True
-            if name == "mem0":
-                mem0_url = replacement_url
-        if name == "mem0":
-            if mem0_url:
-                entry[url_key] = mem0_url
-            url = entry.get(url_key, "")
-            if url == "__MEM0_URL__":
-                if not mem0_url and interactive and not current_url:
-                    if prompt_yes_no(f"Add {host_label} mem0 URL now?"):
-                        mem0_url = prompt_mcp_url(host_label, name)
-                if not mem0_url:
-                    print("SKIP: mcpServers.mem0 (pass --mem0-url or answer TTY prompt)")
+            if replacement_url is not None:
+                if is_antigravity:
+                    # A confirmed remote URL takes precedence over the packaged stdio command.
+                    entry.pop("command", None)
+                    entry.pop("args", None)
+                entry[url_key] = replacement_url
+        else:
+            if override:
+                entry[url_key] = override
+            elif is_placeholder:
+                if not exists and interactive and prompt_yes_no(f"Add {host_label} {name} URL now?"):
+                    entry[url_key] = prompt_mcp_url(host_label, name)
+                else:
+                    print(f"SKIP: mcpServers.{name} (pass --{name}-url or answer TTY prompt)")
                     continue
-                entry[url_key] = mem0_url
+
         if url_key in entry:
             validate_mcp_url(entry[url_key], f"mcpServers.{name}")
-        exists = name in data["mcpServers"]
         if exists and not interactive_url_replaced and policy == "keep":
             print(f"KEEP: mcpServers.{name}")
             continue
         elif exists and not interactive_url_replaced and policy == "ask":
             print(f"CONFLICT: mcpServers.{name} (use --mcp-keep or --mcp-overwrite)", file=sys.stderr)
             return 2
-        if interactive_url_replaced and replacement_url is not None:
-            if is_antigravity:
-                # A confirmed remote URL takes precedence over the packaged stdio command.
-                entry.pop("command", None)
-                entry.pop("args", None)
-            entry[url_key] = replacement_url
-            validate_mcp_url(replacement_url, f"mcpServers.{name}")
         data["mcpServers"][name] = merged_server_entry(
             current, entry, extra_selectors=extra_selectors
         )
         print(("OVERWRITE" if exists else "ADD") + f": mcpServers.{name}")
         changed = True
-    if dry_run:
-        print(f"DRY-RUN: would update {target}")
-        return 0
+    content = ""
     if changed:
         content = json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
         if parse_json(content) != data:
             raise ValueError("JSON preservation check failed; no configuration was changed")
-        write_atomic(target, content)
-        print(f"UPDATED: {target}")
-    else:
-        print(f"UNCHANGED: {target}")
-    return 0
+    return finalize_write(
+        target,
+        content,
+        changed=changed,
+        dry_run=dry_run,
+        backup_dir=backup_dir,
+        backup_name=backup_name,
+        backup_path_file=backup_path_file,
+    )
 
 
 def merge_cursor_json(
@@ -581,9 +697,10 @@ def merge_cursor_json(
     mem0_url: str | None,
     interactive: bool,
     dry_run: bool,
+    recallium_url: str | None = None,
 ) -> int:
     return merge_json_mcp_servers(
-        target, fragment_file, policy, mem0_url, interactive, dry_run, "Cursor"
+        target, fragment_file, policy, mem0_url, interactive, dry_run, "Cursor", recallium_url
     )
 
 
@@ -601,15 +718,30 @@ def main() -> int:
     parser.add_argument("--fragments", required=True)
     parser.add_argument("--policy", choices=("keep", "overwrite", "ask"), default="ask")
     parser.add_argument("--mem0-url", default=None)
+    parser.add_argument("--recallium-url", default=None)
+    parser.add_argument("--backup-dir", default=None)
+    parser.add_argument("--backup-name", default=None)
+    parser.add_argument("--backup-path-file", default=None)
     parser.add_argument("--interactive", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     target = Path(args.target)
     fragments = Path(args.fragments)
+    backup_dir = Path(args.backup_dir) if args.backup_dir else None
+    backup_path_file = Path(args.backup_path_file) if args.backup_path_file else None
     try:
         if args.host == "codex":
             return merge_codex_toml(
-                target, fragments, args.policy, args.mem0_url, args.interactive, args.dry_run
+                target,
+                fragments,
+                args.policy,
+                args.mem0_url,
+                args.interactive,
+                args.dry_run,
+                args.recallium_url,
+                backup_dir=backup_dir,
+                backup_name=args.backup_name,
+                backup_path_file=backup_path_file,
             )
         return merge_json_mcp_servers(
             target,
@@ -619,6 +751,10 @@ def main() -> int:
             args.interactive,
             args.dry_run,
             host_labels[args.host],
+            args.recallium_url,
+            backup_dir=backup_dir,
+            backup_name=args.backup_name,
+            backup_path_file=backup_path_file,
         )
     except (ValueError, OSError) as error:
         print(f"ERROR: {error}", file=sys.stderr)

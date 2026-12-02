@@ -17,7 +17,7 @@
 
 ## Recallium MCP（项目记忆）
 
-Codex MCP 服务名：`recallium`（`https://www.59005046.xyz:8102/mcp`）。远端 Recallium
+Codex 及其他宿主 MCP 服务名：`recallium`（安装时通过 `--recallium-url` 或交互提示显式配置，例如 `https://recallium.example.com/mcp`）。远端 Recallium
 使用 HTTPS；HTTP 仅允许安装契约明确列出的回环、RFC1918 和 IPv6 ULA 地址。
 
 ### 何时优先用 Recallium

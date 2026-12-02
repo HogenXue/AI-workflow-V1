@@ -1,14 +1,20 @@
 import errno
 import json
 import os
-import pty
+try:
+    import pty
+except ImportError:
+    pty = None  # type: ignore[assignment]
 import re
 import select
 import signal
 import subprocess
 import sys
 import tempfile
-import termios
+try:
+    import termios
+except ImportError:
+    termios = None  # type: ignore[assignment]
 import time
 import unittest
 from pathlib import Path
@@ -18,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 UPSTREAM_TDD = "---\nname: tdd\ndescription: Upstream TDD.\n---\nupstream tdd\n"
 
 
+@unittest.skipIf(os.name == "nt" or pty is None, "POSIX PTY / Bash installer tests run on Unix CI")
 class InteractiveInstallTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -114,18 +121,20 @@ class InteractiveInstallTests(unittest.TestCase):
             str(ROOT / "trellis" / "cursor" / "mcp" / "servers.json"),
             "--policy",
             "keep",
+            "--recallium-url",
+            "https://recallium.example.test/mcp",
             "--interactive",
             input_text="y\nn\n",
         )
 
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         data = json.loads(target.read_text(encoding="utf-8"))
-        self.assertEqual(data["mcpServers"]["recallium"]["url"], "https://www.59005046.xyz:8102/mcp")
+        self.assertEqual(data["mcpServers"]["recallium"]["url"], "https://recallium.example.test/mcp")
         self.assertEqual(data["mcpServers"]["mem0"]["url"], "https://old.example/mem0")
         self.assertIn("Existing Cursor recallium URL: https://old.example/recallium", result.stderr)
         self.assertIn("Existing Cursor mem0 URL: https://old.example/mem0", result.stderr)
 
-    def test_interactive_merge_uses_default_for_missing_mem0(self) -> None:
+    def test_interactive_merge_prompts_for_missing_placeholder_servers(self) -> None:
         target = self.root / "config.toml"
         target.write_text("", encoding="utf-8")
 
@@ -139,12 +148,15 @@ class InteractiveInstallTests(unittest.TestCase):
             "--policy",
             "keep",
             "--interactive",
-            input_text="",
+            input_text="n\ny\nhttps://mem0.example.test/mcp\n",
         )
 
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-        self.assertIn('[mcp_servers.mem0]\nurl = "https://www.59005046.xyz:8102/mcp"', target.read_text(encoding="utf-8"))
-        self.assertNotIn("Add Codex mem0 URL now?", result.stderr)
+        text = target.read_text(encoding="utf-8")
+        self.assertIn('[mcp_servers.mem0]\nurl = "https://mem0.example.test/mcp"', text)
+        self.assertNotIn("[mcp_servers.recallium]", text)
+        self.assertIn("Add Codex recallium URL now?", result.stderr)
+        self.assertIn("Add Codex mem0 URL now?", result.stderr)
 
     def test_codex_merge_rejects_remote_http_before_mutating_target(self) -> None:
         codex_home = self.home / ".codex"
@@ -355,6 +367,8 @@ class InteractiveInstallTests(unittest.TestCase):
         if ownership is not None:
             prompts.append((r"Take ownership[^\r\n]*\[y/N\]: ", ownership))
         prompts.append((r"Overwrite existing [^\r\n]*MCP entries[^\r\n]*\[y/N\]: ", "n"))
+        prompts.append((r"Add [^\r\n]*recallium URL now\? \[y/N\]: ", "n"))
+        prompts.append((r"Add [^\r\n]*mem0 URL now\? \[y/N\]: ", "n"))
         env = self.env()
         env.pop("XDG_STATE_HOME", None)
         env.pop("CURSOR_MCP_FILE", None)
@@ -490,6 +504,8 @@ class InteractiveInstallTests(unittest.TestCase):
         result = self.run_install(
             "codex-merge",
             "--mcp-overwrite",
+            "--recallium-url",
+            "https://example.test/recallium",
             "--mem0-url",
             "https://example.test/mem0",
             "--skip-project",
@@ -807,6 +823,8 @@ class InteractiveInstallTests(unittest.TestCase):
             "codex-merge",
             "--apply",
             "--mcp-overwrite",
+            "--recallium-url",
+            "https://recallium.example.test/mcp",
             "--mem0-url",
             "https://example.test/mem0",
             "--project-root",
@@ -819,7 +837,7 @@ class InteractiveInstallTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         text = (codex_home / "config.toml").read_text(encoding="utf-8")
-        self.assertIn("https://www.59005046.xyz:8102/mcp", text)
+        self.assertIn("https://recallium.example.test/mcp", text)
         self.assertNotIn("http://old.example/mcp", text)
         self.assertIn("[mcp_servers.other]", text)
         self.assertTrue((codex_home / "hooks.json").is_file())
@@ -1068,6 +1086,8 @@ class InteractiveInstallTests(unittest.TestCase):
         merge = self.run_install(
             "claude-merge",
             "--mcp-overwrite",
+            "--recallium-url",
+            "https://example.test/recallium",
             "--mem0-url",
             "https://example.test/mem0",
             "--mcp-file",

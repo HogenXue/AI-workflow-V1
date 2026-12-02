@@ -45,7 +45,9 @@ Before changing installer or host-merge code:
 - [ ] Selected profile only writes its own host tree; never deletes the other host
 - [ ] Cursor rules land in `.cursor/rules/*.mdc`; Claude global rules land in `~/.claude/CLAUDE.md`; installer never rewrites repo-root `AGENTS.md` / `CLAUDE.md`
 - [ ] MCP format matches host; HTTP is limited to the exact loopback hosts and explicit RFC1918/ULA CIDRs in Installer Contracts; public, non-loopback DNS and other special-use HTTP hosts are rejected
-- [ ] Claude merge targets `~/.claude.json` `mcpServers` only and preserves other JSON keys
+- [ ] Claude merge delegates through `install-json-mcp` targeting `~/.claude.json` `mcpServers` only and preserves other JSON keys; MCP backups are created on-demand only when mutations occur
+- [ ] All six host templates use explicit remote placeholders (`__RECALLIUM_URL__` / `__MEM0_URL__`) with zero hardcoded personal domains
+- [ ] `install-agents` updates only the `AI-WORKFLOW` managed block for `AGENTS.md` / `CLAUDE.md` / `CODEBUDDY.md`, preserving custom user instructions outside the block
 - [ ] MiniMax/WorkBuddy use native `type` fields and supported home/file precedence; preview creates no files
 - [ ] Antigravity uses `serverUrl`, a dedicated always-on rule, and the shared App/CLI/IDE Skill root
 - [ ] Non-TTY `install.sh` / `install.ps1` with no args still exits `2` with usage

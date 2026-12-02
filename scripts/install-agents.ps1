@@ -136,16 +136,32 @@ if (($noHooksFeature -eq 0) -and ($documentName -eq 'AGENTS.md') -and (Test-Path
     [Console]::Out.WriteLine("NOTE: $overrideFile is the effective global instruction file; installed AGENTS.md remains shadowed")
 }
 
+$pythonBin = Resolve-InstallLibPython
+if (-not $pythonBin) {
+    [Console]::Error.WriteLine('ERROR: Python 3.10+ is required to render agents document')
+    exit 1
+}
+$renderArgs = @((Join-Path $scriptDir 'lib/render_agents_doc.py'), '--source', $sourceFile, '--target', $targetFile)
+if ($antigravityRule) { $renderArgs += '--antigravity-rule' }
+
 if ($mode -eq 'dry-run') {
-    if ($antigravityRule) {
-        [Console]::Out.WriteLine("DRY-RUN: would render Antigravity rule from $sourceFile -> $targetFile")
+    & $pythonBin @renderArgs '--dry-run'
+    $renderStatus = $LASTEXITCODE
+    if ($renderStatus -eq 10) {
+        [Console]::Out.WriteLine("DRY-RUN: $targetFile already up to date")
+    } elseif ($renderStatus -ne 0) {
+        exit $renderStatus
     } else {
-        [Console]::Out.WriteLine("DRY-RUN: would copy $sourceFile -> $targetFile")
-    }
-    if (Test-InstallLibExistsOrLink -Path $targetFile) {
-        [Console]::Out.WriteLine(
-            "DRY-RUN: would back up $targetFile as $backupDir/$documentName.<UTC timestamp>.bak"
-        )
+        if ($antigravityRule) {
+            [Console]::Out.WriteLine("DRY-RUN: would render Antigravity rule from $sourceFile -> $targetFile")
+        } else {
+            [Console]::Out.WriteLine("DRY-RUN: would copy $sourceFile -> $targetFile")
+        }
+        if (Test-InstallLibExistsOrLink -Path $targetFile) {
+            [Console]::Out.WriteLine(
+                "DRY-RUN: would back up $targetFile as $backupDir/$documentName.<UTC timestamp>.bak"
+            )
+        }
     }
     if ($antigravityRule) {
         exit 0
@@ -157,47 +173,58 @@ if ($mode -eq 'dry-run') {
     exit 0
 }
 
+$stagedFile = [IO.Path]::GetTempFileName()
 try {
-    New-Item -ItemType Directory -Path $documentDir -Force -ErrorAction Stop | Out-Null
-} catch {
-    [Console]::Error.WriteLine("ERROR: could not create instruction directory: $documentDir")
-    exit 1
-}
+    & $pythonBin @renderArgs '--output' $stagedFile
+    $renderStatus = $LASTEXITCODE
+    if ($renderStatus -eq 10) {
+        [Console]::Out.WriteLine("UNCHANGED: $targetFile")
+        if ($noHooksFeature -eq 0) {
+            [Console]::Out.WriteLine('UNCHANGED: config.toml and native hook settings preserved; use Codex /hooks to review hook trust')
+        }
+        exit 0
+    } elseif ($renderStatus -ne 0) {
+        exit $renderStatus
+    }
 
-$agentsBackupAvailable = $false
-if (Test-InstallLibExistsOrLink -Path $targetFile) {
-    if (-not (Install-LibBackupFile -Source $targetFile -BackupDir $backupDir -Name $documentName)) {
+    try {
+        New-Item -ItemType Directory -Path $documentDir -Force -ErrorAction Stop | Out-Null
+    } catch {
+        [Console]::Error.WriteLine("ERROR: could not create instruction directory: $documentDir")
         exit 1
     }
-    $agentsBackupPath = $script:InstallBackupPath
-    $agentsBackupAvailable = $true
-    $item = Get-Item -LiteralPath $targetFile -Force -ErrorAction SilentlyContinue
-    if ($null -ne $item -and $null -ne $item.LinkType) {
-        try {
-            Remove-Item -LiteralPath $targetFile -Force -ErrorAction Stop
-        } catch {
-            [Console]::Error.WriteLine("ERROR: could not replace existing $documentName")
+
+    $agentsBackupAvailable = $false
+    if (Test-InstallLibExistsOrLink -Path $targetFile) {
+        if (-not (Install-LibBackupFile -Source $targetFile -BackupDir $backupDir -Name $documentName)) {
             exit 1
         }
+        $agentsBackupPath = $script:InstallBackupPath
+        $agentsBackupAvailable = $true
+        $item = Get-Item -LiteralPath $targetFile -Force -ErrorAction SilentlyContinue
+        if ($null -ne $item -and $null -ne $item.LinkType) {
+            try {
+                Remove-Item -LiteralPath $targetFile -Force -ErrorAction Stop
+            } catch {
+                [Console]::Error.WriteLine("ERROR: could not replace existing $documentName")
+                exit 1
+            }
+        }
     }
-}
 
-try {
-    if ($antigravityRule) {
-        $frontmatter = "---`ntrigger: always_on`ndescription: AI-workflow instructions`n---`n`n"
-        $template = Get-Content -LiteralPath $sourceFile -Raw -Encoding utf8 -ErrorAction Stop
-        Set-Content -LiteralPath $targetFile -Value ($frontmatter + $template) -NoNewline -Encoding utf8 -ErrorAction Stop
-    } else {
-        Copy-Item -LiteralPath $sourceFile -Destination $targetFile -Force -ErrorAction Stop
+    try {
+        Copy-Item -LiteralPath $stagedFile -Destination $targetFile -Force -ErrorAction Stop
+    } catch {
+        if ($agentsBackupAvailable) {
+            $null = Install-LibRestoreBackup -Backup $agentsBackupPath -Destination $targetFile
+        } else {
+            Remove-Item -LiteralPath $targetFile -Force -ErrorAction SilentlyContinue
+        }
+        [Console]::Error.WriteLine('ERROR: could not install agents document template')
+        exit 1
     }
-} catch {
-    if ($agentsBackupAvailable) {
-        $null = Install-LibRestoreBackup -Backup $agentsBackupPath -Destination $targetFile
-    } else {
-        Remove-Item -LiteralPath $targetFile -Force -ErrorAction SilentlyContinue
-    }
-    [Console]::Error.WriteLine('ERROR: could not install agents document template')
-    exit 1
+} finally {
+    Remove-Item -LiteralPath $stagedFile -Force -ErrorAction SilentlyContinue
 }
 [Console]::Out.WriteLine("INSTALLED: $targetFile")
 

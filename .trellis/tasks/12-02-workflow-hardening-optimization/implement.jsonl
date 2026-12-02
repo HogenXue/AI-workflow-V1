@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/scripts/index.md", "reason": "Installer dual-port parity and safety checklist"}
+{"file": ".trellis/spec/scripts/installer-contracts.md", "reason": "Executable contracts for host profiles, MCP merge, backups, and CI"}
+{"file": ".trellis/spec/decisions/aihero-native-trellis.md", "reason": "Trellis ownership and Skill boundaries"}
+{"file": ".trellis/spec/decisions/codex-instruction-skill-boundaries.md", "reason": "Global instruction template boundaries"}

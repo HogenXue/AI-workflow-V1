@@ -131,10 +131,11 @@ if ((prune_other_root)) && [[ -z "$other_codex_root" ]]; then
   fail_usage '--prune-other-root requires --target ~/.agents/skills or the active CODEX_HOME/skills'
 fi
 
+python_yaml="$(install_lib_python yaml)" || exit 1
 preflight_args=(preflight --root "$root_dir" --target "$target")
 [[ -n "$other_codex_root" ]] && preflight_args+=(--other-root "$other_codex_root")
 ((prune_other_root)) && preflight_args+=(--allow-other-root-prune)
-python3 "$catalog" "${preflight_args[@]}" || exit $?
+"$python_yaml" "$catalog" "${preflight_args[@]}" || exit $?
 
 duplicate_skill_names=()
 if [[ -n "$other_codex_root" ]]; then
@@ -331,7 +332,8 @@ for skill in "${skills[@]}"; do
 done
 
 if [[ -n "$skill_lock_conflicts" ]]; then
-  python3 "$script_dir/lib/adopt_skill_lock.py" --target "$skill_lock" \
+  python_std="$(install_lib_python)" || rollback 1
+  "$python_std" "$script_dir/lib/adopt_skill_lock.py" --target "$skill_lock" \
     --skills "${skills[@]}" --apply >/dev/null || rollback 1
   printf 'ADOPTED: package Skill names detached from third-party updates in %s\n' "$skill_lock"
 fi

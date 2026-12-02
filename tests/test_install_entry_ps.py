@@ -29,11 +29,15 @@ class InstallEntryPsSourceContractTests(unittest.TestCase):
         self.assertNotIn("Provide mem0 MCP URL now?", text)
         self.assertNotIn("3) Codex + Cursor", text)
 
-    def test_claude_merge_ps1_exists_with_backup_root_contract(self) -> None:
-        text = (ROOT / "scripts" / "install-claude-merge.ps1").read_text(encoding="utf-8")
-        self.assertIn("--host', 'claude'", text.replace('"', "'"))
-        self.assertIn(".claude/.ai-workflow-backups", text)
-        self.assertIn("SKIP: Claude merge has no project-scoped steps", text)
+    def test_claude_merge_ps1_delegates_to_shared_driver_with_backup_root_contract(self) -> None:
+        wrapper = (ROOT / "scripts" / "install-claude-merge.ps1").read_text(encoding="utf-8")
+        self.assertIn('install-json-mcp.ps1" claude @args', wrapper)
+        self.assertIn("exit $LASTEXITCODE", wrapper)
+        driver = (ROOT / "scripts" / "install-json-mcp.ps1").read_text(encoding="utf-8")
+        self.assertIn("'claude'", driver)
+        self.assertIn("'.claude'", driver)
+        self.assertIn(".ai-workflow-backups", driver)
+        self.assertIn("SKIP: Claude merge has no project-scoped steps", driver)
 
     def test_new_host_ports_dispatch_and_propagate_component_exit(self) -> None:
         text = (ROOT / "scripts/install.ps1").read_text()

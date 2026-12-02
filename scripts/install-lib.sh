@@ -2,11 +2,58 @@
 # Shared helpers for interactive / merge installers.
 # shellcheck shell=bash
 
+install_lib_python() {
+  local require_module="${1:-}"
+  if [[ -n "${AI_WORKFLOW_PYTHON:-}" ]]; then
+    printf '%s\n' "$AI_WORKFLOW_PYTHON"
+    return 0
+  fi
+  if [[ "$(type -t python3 2>/dev/null || true)" == "function" ]]; then
+    printf '%s\n' "python3"
+    return 0
+  fi
+  local lib_root path_py3 path_py cand
+  lib_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  local -a candidates=()
+  path_py3="$(command -v python3 2>/dev/null || true)"
+  path_py="$(command -v python 2>/dev/null || true)"
+  [[ -n "$path_py3" ]] && candidates+=("$path_py3")
+  if [[ -n "$require_module" ]]; then
+    [[ -n "${VIRTUAL_ENV:-}" && -x "$VIRTUAL_ENV/bin/python3" ]] && candidates+=("$VIRTUAL_ENV/bin/python3")
+    [[ -n "${VIRTUAL_ENV:-}" && -x "$VIRTUAL_ENV/Scripts/python.exe" ]] && candidates+=("$VIRTUAL_ENV/Scripts/python.exe")
+    [[ -x "$lib_root/.venv/bin/python3" ]] && candidates+=("$lib_root/.venv/bin/python3")
+    [[ -x "$lib_root/.venv/bin/python" ]] && candidates+=("$lib_root/.venv/bin/python")
+    [[ -x "$lib_root/.venv/Scripts/python.exe" ]] && candidates+=("$lib_root/.venv/Scripts/python.exe")
+    [[ -x "$PWD/.venv/bin/python3" ]] && candidates+=("$PWD/.venv/bin/python3")
+    [[ -x "$PWD/.venv/bin/python" ]] && candidates+=("$PWD/.venv/bin/python")
+    [[ -x "$PWD/.venv/Scripts/python.exe" ]] && candidates+=("$PWD/.venv/Scripts/python.exe")
+    [[ -n "$path_py" ]] && candidates+=("$path_py")
+    for cand in "${candidates[@]}"; do
+      if "$cand" -c "import $require_module" >/dev/null 2>&1; then
+        printf '%s\n' "$cand"
+        return 0
+      fi
+    done
+  else
+    [[ -n "$path_py" ]] && candidates+=("$path_py")
+    [[ -x "$lib_root/.venv/bin/python3" ]] && candidates+=("$lib_root/.venv/bin/python3")
+    [[ -x "$lib_root/.venv/bin/python" ]] && candidates+=("$lib_root/.venv/bin/python")
+    [[ -x "$lib_root/.venv/Scripts/python.exe" ]] && candidates+=("$lib_root/.venv/Scripts/python.exe")
+  fi
+  if ((${#candidates[@]})); then
+    printf '%s\n' "${candidates[0]}"
+    return 0
+  fi
+  printf 'ERROR: Python 3.10+ is required\n' >&2
+  return 1
+}
+
 install_lib_python_text() {
   # Native Windows Python emits CRLF; Bash only removes LF in $(...).
   # Normalize line endings at text boundaries without masking Python failures.
-  local output
-  output="$(python3 "$@")" || return $?
+  local py output
+  py="$(install_lib_python yaml)" || return $?
+  output="$("$py" "$@")" || return $?
   printf '%s\n' "$output" | sed $'s/\r$//'
 }
 

@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 
 function Show-Usage {
     [Console]::Error.WriteLine(
-        'Usage: install-cursor-merge.ps1 [--dry-run|--apply] [--mcp-keep|--mcp-overwrite] [--mem0-url URL] [--mcp-file PATH] [--project-root PATH] [--skip-project] [--replace] [--backup-dir PATH] [--interactive]'
+        'Usage: install-cursor-merge.ps1 [--dry-run|--apply] [--mcp-keep|--mcp-overwrite] [--recallium-url URL] [--mem0-url URL] [--mcp-file PATH] [--project-root PATH] [--skip-project] [--replace] [--backup-dir PATH] [--interactive]'
     )
 }
 
@@ -27,15 +27,7 @@ function Get-InstallHome {
 }
 
 function Resolve-InstallPython {
-    foreach ($name in @('python', 'python3')) {
-        $cmd = Get-Command $name -ErrorAction SilentlyContinue |
-            Where-Object { $_.CommandType -ne 'Alias' } |
-            Select-Object -First 1
-        if ($null -ne $cmd -and -not [string]::IsNullOrEmpty($cmd.Source)) {
-            return $cmd.Source
-        }
-    }
-    return $null
+    return (Resolve-InstallLibPython)
 }
 
 function Test-SameFilesystemPath {
@@ -112,6 +104,7 @@ $projectRoot = ''
 $skipProject = 0
 $dryRun = 0
 $mcpPolicy = 'ask'
+$recalliumUrl = ''
 $mem0Url = ''
 $replace = 0
 $backupDir = ''
@@ -126,6 +119,13 @@ while ($i -lt $argv.Count) {
         '--apply' { $dryRun = 0 }
         '--mcp-keep' { $mcpPolicy = 'keep' }
         '--mcp-overwrite' { $mcpPolicy = 'overwrite' }
+        '--recallium-url' {
+            if (($i + 1) -ge $argv.Count) {
+                Fail-Usage '--recallium-url requires a value'
+            }
+            $recalliumUrl = $argv[$i + 1]
+            $i++
+        }
         '--mem0-url' {
             if (($i + 1) -ge $argv.Count) {
                 Fail-Usage '--mem0-url requires a value'
@@ -190,14 +190,6 @@ $script:mcpFile = $mcpFile
 if (Test-InstallLibExistsOrLink -Path $mcpFile) {
     $script:mcpOriginalExisted = 1
 }
-if (($script:mcpOriginalExisted -eq 1) -and ($dryRun -eq 0)) {
-    if (-not (Install-LibBackupFile -Source $mcpFile -BackupDir $backupDir -Name 'mcp.json')) {
-        exit 1
-    }
-    $script:mcpBackupPath = $script:InstallBackupPath
-} elseif ($script:mcpOriginalExisted -eq 1) {
-    [Console]::Out.WriteLine("DRY-RUN: backup would use $backupDir/mcp.json.<UTC timestamp>.bak")
-}
 
 function Invoke-RollbackMcp {
     if ($script:mcpMutated -eq 0) {
@@ -217,14 +209,21 @@ if ([string]::IsNullOrEmpty($python)) {
     exit 1
 }
 
+$backupPathFile = [IO.Path]::GetTempFileName()
 $mergeScript = Join-Path $scriptDir 'lib/merge_host_mcp.py'
 $mcpArgs = @(
     $mergeScript,
     '--host', 'cursor',
     '--target', $mcpFile,
     '--fragments', $fragmentFile,
-    '--policy', $mcpPolicy
+    '--policy', $mcpPolicy,
+    '--backup-dir', $backupDir,
+    '--backup-name', 'mcp.json',
+    '--backup-path-file', $backupPathFile
 )
+if (-not [string]::IsNullOrEmpty($recalliumUrl)) {
+    $mcpArgs += @('--recallium-url', $recalliumUrl)
+}
 if (-not [string]::IsNullOrEmpty($mem0Url)) {
     $mcpArgs += @('--mem0-url', $mem0Url)
 }
@@ -235,13 +234,23 @@ if ($dryRun -eq 1) {
     $mcpArgs += '--dry-run'
 }
 
-& $python @mcpArgs
-$mcpStatus = $LASTEXITCODE
-if ($mcpStatus -ne 0) {
-    exit $mcpStatus
-}
-if ($dryRun -eq 0) {
-    $script:mcpMutated = 1
+try {
+    & $python @mcpArgs
+    $mcpStatus = $LASTEXITCODE
+    if ($mcpStatus -ne 0) {
+        exit $mcpStatus
+    }
+    if ($dryRun -eq 0) {
+        $recordedBackup = (Get-Content -LiteralPath $backupPathFile -Raw -ErrorAction SilentlyContinue)
+        if (-not [string]::IsNullOrWhiteSpace($recordedBackup)) {
+            $script:mcpBackupPath = $recordedBackup.Trim()
+            $script:mcpMutated = 1
+        } elseif (($script:mcpOriginalExisted -eq 0) -and (Test-InstallLibExistsOrLink -Path $mcpFile)) {
+            $script:mcpMutated = 1
+        }
+    }
+} finally {
+    Remove-Item -LiteralPath $backupPathFile -Force -ErrorAction SilentlyContinue
 }
 
 $script:InstallProjectRoot = ''

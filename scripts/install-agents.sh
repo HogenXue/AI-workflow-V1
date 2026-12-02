@@ -104,14 +104,26 @@ if ((no_hooks_feature == 0)) && [[ "$document_name" == AGENTS.md && -s "$agents_
   printf 'NOTE: %s is the effective global instruction file; installed AGENTS.md remains shadowed\n' "$agents_home/AGENTS.override.md"
 fi
 
+python_bin="$(install_lib_python)" || exit 1
+render_args=("$script_dir/lib/render_agents_doc.py" --source "$source_file" --target "$target_file")
+((antigravity_rule)) && render_args+=(--antigravity-rule)
+
 if [[ "$mode" == 'dry-run' ]]; then
-  if ((antigravity_rule)); then
-    printf 'DRY-RUN: would render Antigravity rule from %s -> %s\n' "$source_file" "$target_file"
+  render_status=0
+  "$python_bin" "${render_args[@]}" --dry-run || render_status=$?
+  if ((render_status == 10)); then
+    printf 'DRY-RUN: %s already up to date\n' "$target_file"
+  elif ((render_status != 0)); then
+    exit "$render_status"
   else
-    printf 'DRY-RUN: would copy %s -> %s\n' "$source_file" "$target_file"
-  fi
-  if [[ -e "$target_file" || -L "$target_file" ]]; then
-    printf 'DRY-RUN: would back up %s as %s/%s.<UTC timestamp>.bak\n' "$target_file" "$backup_dir" "$document_name"
+    if ((antigravity_rule)); then
+      printf 'DRY-RUN: would render Antigravity rule from %s -> %s\n' "$source_file" "$target_file"
+    else
+      printf 'DRY-RUN: would copy %s -> %s\n' "$source_file" "$target_file"
+    fi
+    if [[ -e "$target_file" || -L "$target_file" ]]; then
+      printf 'DRY-RUN: would back up %s as %s/%s.<UTC timestamp>.bak\n' "$target_file" "$backup_dir" "$document_name"
+    fi
   fi
   if ((antigravity_rule)); then
     exit 0
@@ -123,27 +135,36 @@ if [[ "$mode" == 'dry-run' ]]; then
   exit 0
 fi
 
-mkdir -p "$document_dir" || { printf 'ERROR: could not create instruction directory: %s\n' "$document_dir" >&2; exit 1; }
+staged_file="$(mktemp)"
+render_status=0
+"$python_bin" "${render_args[@]}" --output "$staged_file" || render_status=$?
+if ((render_status == 10)); then
+  rm -f "$staged_file"
+  printf 'UNCHANGED: %s\n' "$target_file"
+  if ((no_hooks_feature == 0)); then
+    printf '%s\n' 'UNCHANGED: config.toml and native hook settings preserved; use Codex /hooks to review hook trust'
+  fi
+  exit 0
+elif ((render_status != 0)); then
+  rm -f "$staged_file"
+  exit "$render_status"
+fi
+
+mkdir -p "$document_dir" || { rm -f "$staged_file"; printf 'ERROR: could not create instruction directory: %s\n' "$document_dir" >&2; exit 1; }
 
 agents_backup_available=0
 if [[ -e "$target_file" || -L "$target_file" ]]; then
-  install_lib_backup_file "$target_file" "$backup_dir" "$document_name" || exit 1
+  install_lib_backup_file "$target_file" "$backup_dir" "$document_name" || { rm -f "$staged_file"; exit 1; }
   agents_backup_path="$INSTALL_BACKUP_PATH"
   agents_backup_available=1
   if [[ -L "$target_file" ]]; then
-    rm -f "$target_file" || { printf 'ERROR: could not replace existing %s\n' "$document_name" >&2; exit 1; }
+    rm -f "$target_file" || { rm -f "$staged_file"; printf 'ERROR: could not replace existing %s\n' "$document_name" >&2; exit 1; }
   fi
 fi
 
 write_status=0
-if ((antigravity_rule)); then
-  {
-    printf '%s\n' '---' 'trigger: always_on' 'description: AI-workflow instructions' '---' '' &&
-      cat "$source_file"
-  } > "$target_file" || write_status=$?
-else
-  cp "$source_file" "$target_file" || write_status=$?
-fi
+cp "$staged_file" "$target_file" || write_status=$?
+rm -f "$staged_file"
 if ((write_status)); then
   if ((agents_backup_available)); then
     install_lib_restore_backup "$agents_backup_path" "$target_file" || true

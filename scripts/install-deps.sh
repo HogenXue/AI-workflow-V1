@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+root_dir="$(cd "$script_dir/.." && pwd)"
 python_cmd=""
-for candidate in python3 python; do
+candidates=()
+[[ -n "${AI_WORKFLOW_PYTHON:-}" ]] && candidates+=("$AI_WORKFLOW_PYTHON")
+candidates+=(python3 python)
+[[ -x "$root_dir/.venv/bin/python3" ]] && candidates+=("$root_dir/.venv/bin/python3")
+[[ -x "$root_dir/.venv/bin/python" ]] && candidates+=("$root_dir/.venv/bin/python")
+for candidate in "${candidates[@]}"; do
   if command -v "$candidate" >/dev/null 2>&1 && \
     "$candidate" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
     python_cmd="$candidate"

@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
-# Shared user-level JSON MCP driver for MiniMax Code, WorkBuddy and Antigravity.
+# Shared user-level JSON MCP driver for Claude, MiniMax Code, WorkBuddy and Antigravity.
 set -euo pipefail
 
 host="${1:-}"
 shift || exit 2
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root_dir="$(cd "$script_dir/.." && pwd)"
+# shellcheck source=install-lib.sh
 source "$script_dir/install-lib.sh"
 
 case "$host" in
+  claude) host_home="$HOME/.claude" ;;
   minimax) host_home="${MINIMAX_DATA_DIR:-${MAVIS_DATA_DIR:-$HOME/.minimax}}" ;;
   workbuddy) host_home="${CODEBUDDY_CONFIG_DIR:-$HOME/.codebuddy}" ;;
   antigravity) host_home="$HOME/.gemini/config" ;;
@@ -16,7 +18,12 @@ case "$host" in
 esac
 
 usage() {
-  printf 'Usage: install-%s-merge.sh [--dry-run|--apply] [--%s-home PATH] [--mcp-file PATH] [--mcp-keep|--mcp-overwrite] [--mem0-url URL] [--backup-dir PATH] [--interactive]\n' "$host" "$host" >&2
+  if [[ "$host" == claude ]]; then
+    printf '%s\n' 'Usage: install-claude-merge.sh [--dry-run|--apply] [--mcp-keep|--mcp-overwrite] [--recallium-url URL] [--mem0-url URL] [--mcp-file PATH] [--replace] [--backup-dir PATH] [--interactive]' >&2
+    printf '%s\n' '       --project-root and --skip-project are accepted for wizard compatibility but ignored; Claude merge is user-level MCP only.' >&2
+  else
+    printf 'Usage: install-%s-merge.sh [--dry-run|--apply] [--%s-home PATH] [--mcp-file PATH] [--mcp-keep|--mcp-overwrite] [--recallium-url URL] [--mem0-url URL] [--backup-dir PATH] [--interactive]\n' "$host" "$host" >&2
+  fi
 }
 fail_usage() { printf 'ERROR: %s\n' "$1" >&2; usage; exit 2; }
 
@@ -25,6 +32,7 @@ backup_dir=""
 dry_run=0
 mode_selected=""
 policy="ask"
+recallium_url=""
 mem0_url=""
 interactive=0
 while (($#)); do
@@ -38,16 +46,33 @@ while (($#)); do
     --mcp-keep) policy="keep" ;;
     --mcp-overwrite) policy="overwrite" ;;
     --interactive) interactive=1 ;;
-    --replace|--skip-project) : ;;
-    --minimax-home|--workbuddy-home|--antigravity-home|--mcp-file|--backup-dir|--mem0-url|--project-root)
+    --replace) : ;;
+    --skip-project)
+      if [[ "$host" == claude ]]; then
+        printf '%s\n' 'SKIP: --skip-project ignored (Claude merge is user-level MCP only)'
+      fi
+      ;;
+    --minimax-home|--workbuddy-home|--antigravity-home|--mcp-file|--backup-dir|--recallium-url|--mem0-url|--project-root)
       option="$1"
       (($# >= 2)) && [[ -n "$2" && "$2" != --* ]] || fail_usage "$option requires a value"
       case "$option" in
-        "--$host-home") host_home="$2" ;;
+        "--$host-home")
+          if [[ "$host" == claude ]]; then
+            fail_usage "unrecognized option: $option"
+          fi
+          host_home="$2"
+          ;;
         --mcp-file) mcp_file="$2" ;;
         --backup-dir) backup_dir="$2" ;;
+        --recallium-url) recallium_url="$2" ;;
         --mem0-url) mem0_url="$2" ;;
-        --project-root) printf 'SKIP: %s merge has no project-scoped steps\n' "$host" ;;
+        --project-root)
+          if [[ "$host" == claude ]]; then
+            printf '%s\n' 'SKIP: Claude merge has no project-scoped steps (project .claude/ is Trellis-managed)'
+          else
+            printf 'SKIP: %s merge has no project-scoped steps\n' "$host"
+          fi
+          ;;
         *) fail_usage "unrecognized option: $option" ;;
       esac
       shift
@@ -59,7 +84,9 @@ while (($#)); do
 done
 
 if [[ -z "$mcp_file" ]]; then
-  if [[ "$host" == minimax ]]; then
+  if [[ "$host" == claude ]]; then
+    mcp_file="${CLAUDE_MCP_FILE:-$HOME/.claude.json}"
+  elif [[ "$host" == minimax ]]; then
     mcp_file="$host_home/mcp.json"
     if [[ ! -e "$mcp_file" && ! -L "$mcp_file" && (-e "$host_home/mcp/mcp.json" || -L "$host_home/mcp/mcp.json") ]]; then
       mcp_file="$host_home/mcp/mcp.json"
@@ -77,26 +104,40 @@ if [[ -z "$mcp_file" ]]; then
     fi
   fi
 fi
+
 fragment_file="$root_dir/trellis/$host/mcp/servers.json"
-if [[ -L "$mcp_file" || (-e "$mcp_file" && ! -f "$mcp_file") ]]; then
-  printf 'ERROR: MCP target is not a regular file: %s\n' "$mcp_file" >&2
-  exit 1
-fi
-if [[ -e "$mcp_file" && "$mcp_file" -ef "$fragment_file" ]]; then
-  printf 'ERROR: MCP target must not be the package MCP fragment: %s\n' "$mcp_file" >&2
-  exit 1
-fi
-[[ -n "$backup_dir" ]] || backup_dir="$host_home/.ai-workflow-backups"
-if [[ -f "$mcp_file" ]]; then
-  if ((dry_run)); then
-    printf 'DRY-RUN: backup would use %s/%s.<UTC timestamp>.bak\n' "$backup_dir" "$(basename "$mcp_file")"
-  else
-    install_lib_backup_file "$mcp_file" "$backup_dir" "$(basename "$mcp_file")" || exit 1
+if [[ "$host" != claude ]]; then
+  if [[ -L "$mcp_file" || (-e "$mcp_file" && ! -f "$mcp_file") ]]; then
+    printf 'ERROR: MCP target is not a regular file: %s\n' "$mcp_file" >&2
+    exit 1
   fi
 fi
+if [[ -e "$mcp_file" && "$mcp_file" -ef "$fragment_file" ]]; then
+  if [[ "$host" == claude ]]; then
+    printf 'ERROR: Claude MCP target must not be the package MCP fragment: %s\n' "$mcp_file" >&2
+  else
+    printf 'ERROR: MCP target must not be the package MCP fragment: %s\n' "$mcp_file" >&2
+  fi
+  exit 1
+fi
 
-merge_args=(--host "$host" --target "$mcp_file" --fragments "$fragment_file" --policy "$policy")
+[[ -n "$backup_dir" ]] || backup_dir="$host_home/.ai-workflow-backups"
+backup_name="$(basename "$mcp_file")"
+if [[ "$host" == claude ]]; then
+  backup_name="claude.json"
+fi
+
+python_bin="$(install_lib_python)" || exit 1
+merge_args=(
+  --host "$host"
+  --target "$mcp_file"
+  --fragments "$fragment_file"
+  --policy "$policy"
+  --backup-dir "$backup_dir"
+  --backup-name "$backup_name"
+)
+[[ -n "$recallium_url" ]] && merge_args+=(--recallium-url "$recallium_url")
 [[ -n "$mem0_url" ]] && merge_args+=(--mem0-url "$mem0_url")
 if ((interactive)) && [[ -t 0 ]]; then merge_args+=(--interactive); fi
 ((dry_run)) && merge_args+=(--dry-run)
-python3 "$script_dir/lib/merge_host_mcp.py" "${merge_args[@]}"
+"$python_bin" "$script_dir/lib/merge_host_mcp.py" "${merge_args[@]}"

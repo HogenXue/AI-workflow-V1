@@ -1,6 +1,6 @@
 # Trellis 兼容迁移包
 
-本目录为现有 AI-workflow-V1 提供可选的 Trellis 集成。本目录的安装包装脚本不会安装 Trellis 或初始化项目；主入口 `scripts/install.sh` / `scripts/install.ps1` 的完整安装向导和 `deps --apply` 会自动补装缺失的 Trellis CLI。执行本目录安装脚本的 `--apply` 时，会增量确保 `~/.codex/config.toml` 的 `[features].hooks = true`。
+本目录为现有 AI-workflow-V1 提供可选的 Trellis 集成。本目录的安装包装脚本不会安装 Trellis 或初始化项目；主入口 `scripts/install.sh` / `scripts/install.ps1` 的完整安装向导和 `deps --apply` 会自动补装缺失的 Trellis CLI。执行本目录安装脚本的 `--apply` 时，只更新全局指导文档中的 `AI-WORKFLOW` 管理块并保留块外自定义规则，不改写 `~/.codex/config.toml` 与原生 hook 设置。
 
 Codex App 的 Skill 统一安装到 `~/.agents/skills`，配置安装到 `~/.agents/config`。不要把同名 Skill 同时安装到 `~/.codex/skills`；Codex 可能发现两处并产生来源歧义。安装器默认只警告，显式 `--prune-other-root` 才会先备份再移走另一目录中的本包 Skill。
 
@@ -40,8 +40,7 @@ python3 config/effective_config.py --project-root "$PWD"
 运行受影响范围的针对性检查；实现稳定后执行项目原生 `trellis-check` 并记录真实结果，
 归档前逐项核对验收与证据。CI 直接运行仓库配置的检查命令。
 
-Recallium 模板默认使用 `https://www.59005046.xyz:8102/mcp`。远端 URL 必须使用 HTTPS；
-仅本机 `localhost`、`127.0.0.1`、`::1` 允许 HTTP。
+Recallium 与 Mem0 模板均采用显式占位（`__RECALLIUM_URL__` / `__MEM0_URL__`），需通过 `--recallium-url`、`--mem0-url` 或 TTY 提示显式指定（例如 `https://recallium.example.com/mcp`）。远端 URL 必须使用 HTTPS；仅回环（`localhost`、`127.0.0.1`、`::1`）和标准内网地址（RFC1918 / IPv6 ULA）允许 HTTP。
 
 ## 预览 AI 目录中的 AGENTS 模板替换
 
@@ -57,7 +56,7 @@ bash scripts/install.sh agents --dry-run --agents-home ~/.codex
 bash scripts/install.sh agents --apply --agents-home ~/.codex
 ```
 
-只有 `--apply` 会写入目标 AI 目录的 `AGENTS.md`。若原文件存在，脚本会先把它备份为 `<agents-home>/.ai-workflow-backups/AGENTS.md.<UTC 时间戳>.bak`，再替换为 `AGENTS.global.md`。随后脚本会在 `config.toml` 中增量确保 `[features].hooks = true`（Codex 0.129+）；配置有变化时会先备份为 `config.toml.<UTC 时间戳>.bak`，MCP、插件和其他配置均保持不变。同一秒内重复执行会追加序号，不会覆盖旧备份。旧 `.trellis-template-backups` 目录会保留，不自动迁移或删除。
+只有 `--apply` 会写入目标 AI 目录的 `AGENTS.md`。安装器将本包规则写入 `<!-- AI-WORKFLOW:START -->` / `<!-- AI-WORKFLOW:END -->` 管理块，保留块外用户自定义规则；若内容实际发生变化且原文件存在，脚本先将其备份为 `<agents-home>/.ai-workflow-backups/AGENTS.md.<UTC 时间戳>.bak` 再更新，内容未变时直接返回 `UNCHANGED` 不生成多余备份。`config.toml`、MCP、插件与原生 hook 设置均保持不变。同一秒内重复执行会追加序号，不会覆盖旧备份。旧 `.trellis-template-backups` 目录会保留，不自动迁移或删除。
 
 `--agents-home` 用于指定任意 AI 工具的规则目录；`--codex-home` 继续作为 Codex 兼容别名。默认目标仍是 `${CODEX_HOME:-~/.codex}`。
 

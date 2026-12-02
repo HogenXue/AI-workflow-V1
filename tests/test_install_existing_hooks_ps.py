@@ -62,14 +62,14 @@ class ExistingHooksInteractiveTests(unittest.TestCase):
                 (codex / "hooks.json").write_text('{"original": true}', encoding="utf-8")
                 config = codex / "config.toml"
                 config.write_text('[features]\nhooks = true\n'
-                                  '[mcp_servers.recallium]\ntype = "http"\nurl = "http://www.59005046.xyz:8102/mcp"\n'
-                                  '[mcp_servers.mem0]\ntype = "http"\nurl = "https://www.59005046.xyz:8102/mcp"\n', encoding="utf-8")
+                                  '[mcp_servers.recallium]\ntype = "http"\nurl = "http://recallium.example.test/mcp"\n'
+                                  '[mcp_servers.mem0]\ntype = "http"\nurl = "https://mem0.example.test/mcp"\n', encoding="utf-8")
                 result = self.invoke("codex", answer, "--codex-home", str(codex))
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertNotIn("Replace existing Codex user hooks", result.stderr)
                 text = config.read_text(encoding="utf-8")
-                self.assertIn('url = "http://www.59005046.xyz:8102/mcp"', text)
-                self.assertIn('url = "https://www.59005046.xyz:8102/mcp"', text)
+                self.assertIn('url = "http://recallium.example.test/mcp"', text)
+                self.assertIn('url = "https://mem0.example.test/mcp"', text)
                 self.assertIn("KEEP: mcp_servers.recallium", result.stdout)
                 self.assertEqual((hooks / "old.txt").read_text(), "original")
                 self.assertTrue((hooks / "session-start.sh").is_file())

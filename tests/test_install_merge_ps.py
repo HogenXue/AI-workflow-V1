@@ -78,9 +78,13 @@ class InstallMergePsInteractiveWiringTests(unittest.TestCase):
             _forwards_interactive_to_merge_host_mcp(CURSOR_MERGE_PS1),
             "install-cursor-merge.ps1 must pass --interactive to merge_host_mcp.py on TTY",
         )
-        self.assertTrue(
-            _forwards_interactive_to_merge_host_mcp(CLAUDE_MERGE_PS1),
-            "install-claude-merge.ps1 must pass --interactive to merge_host_mcp.py on TTY",
+        claude_wrapper = CLAUDE_MERGE_PS1.read_text(encoding="utf-8")
+        self.assertIn('install-json-mcp.ps1" claude @args', claude_wrapper)
+        shared_driver = (ROOT / "scripts" / "install-json-mcp.ps1").read_text(encoding="utf-8")
+        self.assertIn(
+            "if ($interactive -and (Test-InstallLibStdinTty)) { $mergeArgs += '--interactive' }",
+            shared_driver,
+            "install-json-mcp.ps1 must pass --interactive to merge_host_mcp.py on TTY",
         )
 
 
@@ -136,6 +140,8 @@ class InstallMergePsSmokeTests(unittest.TestCase):
         result = _run_ps(
             CODEX_MERGE_PS1,
             "--mcp-overwrite",
+            "--recallium-url",
+            "https://example.test/recallium",
             "--mem0-url",
             "https://example.test/mem0",
             "--project-root",

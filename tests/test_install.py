@@ -24,6 +24,7 @@ SKILLS = (
 )
 
 
+@unittest.skipIf(os.name == "nt", "Bash installer tests run on POSIX CI")
 class ComponentInstallTests(unittest.TestCase):
     def assert_bash_target(self, stdout: str, prefix: str, expected: Path) -> None:
         # Git Bash can print POSIX or mixed paths; compare their filesystem meaning.
@@ -1046,3 +1047,31 @@ class ComponentInstallTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("would back up and remove legacy Skill", result.stdout)
+
+    def test_install_lib_python_honors_override_and_falls_back_when_yaml_missing(self) -> None:
+        override = subprocess.run(
+            ["bash", "-c", 'source "$1"; install_lib_python yaml', "py-override",
+             str(ROOT / "scripts" / "install-lib.sh")],
+            cwd=ROOT, text=True, capture_output=True, check=False,
+            env={**os.environ, "AI_WORKFLOW_PYTHON": sys.executable},
+        )
+        self.assertEqual(override.returncode, 0, override.stderr)
+        self.assertEqual(override.stdout.strip(), sys.executable)
+
+        fake_bin = self.root / "no-yaml-bin"
+        fake_bin.mkdir()
+        fake_py = fake_bin / "python3"
+        fake_py.write_text("#!/usr/bin/env bash\nexit 1\n", encoding="utf-8")
+        fake_py.chmod(0o755)
+        fallback = subprocess.run(
+            ["bash", "-c", 'source "$1"; install_lib_python yaml', "py-fallback",
+             str(ROOT / "scripts" / "install-lib.sh")],
+            cwd=ROOT, text=True, capture_output=True, check=False,
+            env={**{k: v for k, v in os.environ.items() if k != "AI_WORKFLOW_PYTHON"},
+                 "PATH": f"{fake_bin}:{os.environ['PATH']}"},
+        )
+        self.assertEqual(fallback.returncode, 0, fallback.stderr)
+        resolved = fallback.stdout.strip()
+        self.assertNotEqual(resolved, str(fake_py))
+        check_yaml = subprocess.run([resolved, "-c", "import yaml"], capture_output=True, check=False)
+        self.assertEqual(check_yaml.returncode, 0)

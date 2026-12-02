@@ -55,11 +55,16 @@ class NewHostMergeHarness:
     def test_native_transport_and_host_isolation(self) -> None:
         for host in ("minimax", "workbuddy"):
             with self.subTest(host=host):
-                result = self.run_merge(host, "--mcp-keep", "--mem0-url", "https://memory.example/mcp")
+                result = self.run_merge(
+                    host, "--mcp-keep",
+                    "--recallium-url", "https://recallium.example/mcp",
+                    "--mem0-url", "https://memory.example/mcp",
+                )
                 self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
                 servers = json.loads(self.target(host).read_text())["mcpServers"]
                 self.assertEqual(servers["gitnexus"]["type"], "stdio")
                 self.assertEqual(servers["recallium"]["type"], "http")
+                self.assertEqual(servers["recallium"]["url"], "https://recallium.example/mcp")
                 self.assertEqual(servers["mem0"]["url"], "https://memory.example/mcp")
                 self.assertEqual(servers["mem0"]["type"], "http")
                 self.assertTrue(all("transport" not in value for value in servers.values()))
@@ -67,21 +72,26 @@ class NewHostMergeHarness:
             self.assertFalse((self.home / path).exists())
         self.assertFalse((self.root / ".codebuddy").exists())
 
-    def test_antigravity_native_transport_and_opt_in_mem0(self) -> None:
+    def test_antigravity_native_transport_and_opt_in_remote_servers(self) -> None:
         result = self.run_merge("antigravity", "--mcp-keep")
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         target = self.target("antigravity")
         servers = json.loads(target.read_text())["mcpServers"]
-        self.assertEqual(set(servers), {"gitnexus", "recallium"})
+        self.assertEqual(set(servers), {"gitnexus"})
         self.assertEqual(servers["gitnexus"], {"command": "gitnexus", "args": ["mcp"]})
-        self.assertEqual(set(servers["recallium"]), {"serverUrl"})
-        self.assertTrue(servers["recallium"]["serverUrl"].startswith("https://"))
 
-        url = "https://memory.example/mcp"
-        result = self.run_merge("antigravity", "--mcp-keep", "--mem0-url", url)
+        recallium_url = "https://recallium.example/mcp"
+        mem0_url = "https://memory.example/mcp"
+        result = self.run_merge(
+            "antigravity", "--mcp-keep",
+            "--recallium-url", recallium_url,
+            "--mem0-url", mem0_url,
+        )
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         self.assertEqual(json.loads(target.read_text())["mcpServers"], {
-            **servers, "mem0": {"serverUrl": url},
+            **servers,
+            "recallium": {"serverUrl": recallium_url},
+            "mem0": {"serverUrl": mem0_url},
         })
 
     def test_antigravity_keep_and_overwrite_native_url_fields(self) -> None:
@@ -101,7 +111,9 @@ class NewHostMergeHarness:
         result = self.run_merge("antigravity", "--mcp-keep")
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         self.assertEqual(target.read_bytes(), original)
-        result = self.run_merge("antigravity", "--mcp-overwrite")
+        self.assertFalse((target.parent / ".ai-workflow-backups").exists())
+        new_recallium = "https://new-recallium.example/mcp"
+        result = self.run_merge("antigravity", "--mcp-overwrite", "--recallium-url", new_recallium)
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         updated = json.loads(target.read_bytes())
         self.assertEqual(updated["other"], data["other"])
@@ -110,11 +122,11 @@ class NewHostMergeHarness:
             "command": "gitnexus", "args": ["mcp"], "timeoutSeconds": 42,
         })
         recallium = updated["mcpServers"]["recallium"]
-        self.assertNotEqual(recallium.pop("serverUrl"), data["mcpServers"]["recallium"]["url"])
+        self.assertEqual(recallium.pop("serverUrl"), new_recallium)
         self.assertEqual(recallium, recallium_extras)
         backups = list((target.parent / ".ai-workflow-backups").glob("mcp_config.json.*.bak"))
-        self.assertEqual(len(backups), 2)
-        self.assertTrue(all(backup.read_bytes() == original for backup in backups))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(backups[0].read_bytes(), original)
 
     def test_keep_and_overwrite_preserve_other_keys_and_exact_backup(self) -> None:
         for host in ("minimax", "workbuddy"):
@@ -132,10 +144,11 @@ class NewHostMergeHarness:
                 backups = list((target.parent / ".ai-workflow-backups").glob("*.bak"))
                 self.assertEqual(len(backups), 1)
                 self.assertEqual(backups[0].read_text(), original)
-                result = self.run_merge(host, "--mcp-overwrite")
+                new_recallium = "https://new-recallium.example/mcp"
+                result = self.run_merge(host, "--mcp-overwrite", "--recallium-url", new_recallium)
                 self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
                 data = json.loads(target.read_text())
-                self.assertNotEqual(data["mcpServers"]["recallium"]["url"], "https://old.example/mcp")
+                self.assertEqual(data["mcpServers"]["recallium"]["url"], new_recallium)
                 self.assertTrue(data["other"])
                 self.assertIn("custom", data["mcpServers"])
                 self.assertEqual(len(list((target.parent / ".ai-workflow-backups").glob("*.bak"))), 2)
@@ -295,7 +308,7 @@ class NewHostMergeHarness:
         harness = self.root / f"real-profiles.{self.ext}"
         harness.write_text(source)
         return subprocess.run([*argv, str(harness)], env=self.env, cwd=self.root,
-                              text=True, capture_output=True, timeout=30)
+                              stdin=subprocess.DEVNULL, text=True, capture_output=True, timeout=30)
 
     def test_real_profile_installs_skills_defaults_and_rules_in_temporary_home(self) -> None:
         minimax = self.home / ".minimax"
@@ -307,8 +320,10 @@ class NewHostMergeHarness:
         result = self.run_profiles("install_profile_minimax ''\ninstall_profile_workbuddy ''",
                                    "Install-ProfileMinimax\nInstall-ProfileWorkBuddy")
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        from scripts.lib.render_agents_doc import build_managed_block
+        expected_managed = build_managed_block((ROOT / "agents/AGENTS.global.md").read_text(encoding="utf-8"))
         for parent, document in ((minimax, "AGENTS.md"), (workbuddy, "CODEBUDDY.md")):
-            self.assertEqual((parent / document).read_bytes(), (ROOT / "agents/AGENTS.global.md").read_bytes())
+            self.assertEqual((parent / document).read_text(encoding="utf-8"), expected_managed)
             self.assertEqual({p.parent.name for p in (parent / "skills").glob("*/SKILL.md")}, set(yaml.safe_load((ROOT / "manifest.yaml").read_text())["skills"]))
             self.assertTrue((parent / "config/defaults.yaml").is_file())
             self.assertFalse((parent / "config.toml").exists())

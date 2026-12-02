@@ -4,11 +4,11 @@
     "args": ["mcp"]
   },
   "recallium": {
-    "url": "https://www.59005046.xyz:8102/mcp",
+    "url": "__RECALLIUM_URL__",
     "transport": "http"
   },
   "mem0": {
-    "url": "https://www.59005046.xyz:8102/mcp",
+    "url": "__MEM0_URL__",
     "transport": "http"
   }
 }

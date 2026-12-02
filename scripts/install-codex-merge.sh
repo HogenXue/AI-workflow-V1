@@ -3,7 +3,7 @@
 set -euo pipefail
 
 usage() {
-  printf '%s\n' 'Usage: install-codex-merge.sh [--dry-run|--apply] [--mcp-keep|--mcp-overwrite] [--mem0-url URL] [--codex-home PATH] [--replace] [--backup-dir PATH] [--interactive]' >&2
+  printf '%s\n' 'Usage: install-codex-merge.sh [--dry-run|--apply] [--mcp-keep|--mcp-overwrite] [--recallium-url URL] [--mem0-url URL] [--codex-home PATH] [--replace] [--backup-dir PATH] [--interactive]' >&2
   printf '%s\n' '       --project-root and --skip-project are accepted for backward compatibility but ignored; Codex hooks install at user scope.' >&2
 }
 
@@ -23,6 +23,7 @@ project_root=""
 skip_project=0
 dry_run=0
 mcp_policy="ask"
+recallium_url=""
 mem0_url=""
 replace=0
 backup_dir=""
@@ -34,6 +35,11 @@ while (($#)); do
     --apply) dry_run=0 ;;
     --mcp-keep) mcp_policy="keep" ;;
     --mcp-overwrite) mcp_policy="overwrite" ;;
+    --recallium-url)
+      (($# >= 2)) || fail_usage '--recallium-url requires a value'
+      recallium_url="$2"
+      shift
+      ;;
     --mem0-url)
       (($# >= 2)) || fail_usage '--mem0-url requires a value'
       mem0_url="$2"
@@ -81,12 +87,6 @@ mcp_mutated=0
 if [[ -e "$config_toml" || -L "$config_toml" ]]; then
   mcp_original_existed=1
 fi
-if ((mcp_original_existed && dry_run == 0)); then
-  install_lib_backup_file "$config_toml" "$backup_dir" "config.toml" || exit 1
-  mcp_backup_path="$INSTALL_BACKUP_PATH"
-elif ((mcp_original_existed)); then
-  printf 'DRY-RUN: backup would use %s/config.toml.<UTC timestamp>.bak\n' "$backup_dir"
-fi
 
 rollback_mcp() {
   if ((mcp_mutated == 0)); then
@@ -99,13 +99,21 @@ rollback_mcp() {
   mcp_mutated=0
 }
 
+python_bin="$(install_lib_python)" || exit 1
+mcp_backup_path_file="$(mktemp)"
+trap 'rm -f "$mcp_backup_path_file"' EXIT
+
 mcp_args=(
-  python3 "$script_dir/lib/merge_host_mcp.py"
+  "$python_bin" "$script_dir/lib/merge_host_mcp.py"
   --host codex
   --target "$config_toml"
   --fragments "$templates/mcp"
   --policy "$mcp_policy"
+  --backup-dir "$backup_dir"
+  --backup-name "config.toml"
+  --backup-path-file "$mcp_backup_path_file"
 )
+[[ -n "$recallium_url" ]] && mcp_args+=(--recallium-url "$recallium_url")
 [[ -n "$mem0_url" ]] && mcp_args+=(--mem0-url "$mem0_url")
 if ((interactive)) && [[ -t 0 ]]; then
   mcp_args+=(--interactive)
@@ -114,7 +122,12 @@ fi
 
 if "${mcp_args[@]}"; then
   if ((dry_run == 0)); then
-    mcp_mutated=1
+    if [[ -s "$mcp_backup_path_file" ]]; then
+      mcp_backup_path="$(tr -d '\r\n' < "$mcp_backup_path_file")"
+      mcp_mutated=1
+    elif ((mcp_original_existed == 0)) && [[ -e "$config_toml" || -L "$config_toml" ]]; then
+      mcp_mutated=1
+    fi
   fi
 else
   mcp_status=$?
@@ -134,7 +147,7 @@ if ((dry_run)); then
   if [[ -e "$dest_hooks_json" || -L "$dest_hooks_json" || -e "$dest_hooks_dir" || -L "$dest_hooks_dir" ]]; then
     printf 'DRY-RUN: hook backups would use %s/<name>.<UTC timestamp>.bak\n' "$backup_dir"
   fi
-  python3 "$script_dir/lib/merge_host_hooks.py" --host codex --templates "$templates" --target "$dest_hooks_json" --dry-run
+  "$python_bin" "$script_dir/lib/merge_host_hooks.py" --host codex --templates "$templates" --target "$dest_hooks_json" --dry-run
   exit 0
 fi
 
@@ -159,7 +172,7 @@ rollback_hooks() {
   rollback_mcp || true
 }
 
-if ! python3 "$script_dir/lib/merge_host_hooks.py" --host codex --templates "$templates" --target "$dest_hooks_json"; then
+if ! "$python_bin" "$script_dir/lib/merge_host_hooks.py" --host codex --templates "$templates" --target "$dest_hooks_json"; then
   rollback_hooks
   exit 1
 fi

@@ -72,13 +72,9 @@ jobs:
           } catch {
             Write-Warning "Could not enable Developer Mode: $($_.Exception.Message)"
           }
-      - name: Run PowerShell installer tests
+      - name: Validate Skill package
         shell: pwsh
-        run: |
-          $suites = @('test_aihero_install.py', 'test_install_*_ps.py', 'test_install_new_hosts.py',
-                      'test_host_preservation.py', 'test_skill_catalog.py', 'test_mcp_native_formats.py',
-                      'test_install_wizard.py', 'test_install_dependencies.py')
-          foreach ($suite in $suites) {
-            python -m unittest discover -s tests -p $suite -v
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
+        run: python scripts/validate-all-skills.py
+      - name: Run full cross-platform and PowerShell test suite
+        shell: pwsh
+        run: python -m unittest discover -s tests -v

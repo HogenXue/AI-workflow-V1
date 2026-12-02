@@ -4,12 +4,10 @@ $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/install-lib.ps1"
 
 $python = ''
-foreach ($candidate in @('python', 'python3')) {
-    $command = Get-Command $candidate -ErrorAction SilentlyContinue
-    if ($command) {
-        & $command.Source -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>$null
-        if ($LASTEXITCODE -eq 0) { $python = $command.Source; break }
-    }
+$resolved = Resolve-InstallLibPython
+if ($resolved) {
+    & $resolved -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>$null
+    if ($LASTEXITCODE -eq 0) { $python = $resolved }
 }
 if (-not $python) {
     [Console]::Error.WriteLine('ERROR: Python 3.10+ is required; install Python before deps --apply.')

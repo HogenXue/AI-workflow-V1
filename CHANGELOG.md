@@ -13,18 +13,23 @@
 - Trellis 兼容的 `diagnosing-bugs`、`codebase-design`、`resolving-merge-conflicts` 能力型 Skill。
 - Claude Code App 用户级安装 profile：`claude-merge`、交互多选（Codex/Cursor/Claude）、`~/.claude/CLAUDE.md` 与 `~/.claude.json` MCP 合并（bash / PowerShell 对等）。
 - MiniMax Code 与 WorkBuddy 原生安装 profile，以及五宿主的发现路径说明。
-- `retro` 复盘 Skill；manifest 共 20 项，复用 Trellis 任务证据与原生 break-loop。
+- `retro` 复盘 Skill 与 `humanizer` 文本润色 Skill（含 `references/patterns.md` 渐进披露拆分）；manifest 共 21 项。
+- Google Antigravity 宿主支持（向导选项 `6`、`antigravity-merge`、`agents --antigravity-rule`、`~/.gemini/config` 发现与审计）。
 - 共享严格 Skill catalog、安装前身份检查及 `audit-skills` 冲突/漂移/完整性检查。
+- `install-agents` 支持 `AI-WORKFLOW` 管理块局部刷新（保留用户块外自定义规则、畸形标记失败关闭、幂等无变更跳过备份）。
+- 安装脚本统一 Python 解释器解析（支持 `AI_WORKFLOW_PYTHON` 与仓库 `.venv` 自动回退）及 `--recallium-url` 显式端点参数。
 
 ### 变更
 
-- Recallium/Mem0 默认使用 HTTPS；HTTP 仅允许明确的回环、RFC1918 和 IPv6 ULA 地址。升级默认保留已有 MCP 地址。
+- 全 6 宿主 Recallium/Mem0 模板统一采用显式占位（`__RECALLIUM_URL__` / `__MEM0_URL__`），从公开模板与文档移除硬编码私人域名；远端 URL 强制 HTTPS，HTTP 仅允许明确的回环、RFC1918 和 IPv6 ULA 地址，升级默认保留已有 MCP 地址。
+- `install-claude-merge.{sh,ps1}` 收敛为 `install-json-mcp.{sh,ps1}` 薄壳包装；MCP 备份改为按需原子执行（`UNCHANGED` 不再产生多余 `.bak`）。
+- Windows CI（`windows-ps-install`）由手工白名单改为全量跨平台与 PowerShell 测试发现，并同步运行 Skill 包校验。
 - Memory、GitNexus 读取统一有效配置；全局指导、Skills 与原生 Trellis 入口共享职责和授权边界。
 - Trellis 保持唯一任务、工件和最终检查来源；审查分别报告 Spec/Standards，检查通过不自动授权提交或归档。
 - `grill-me` 保持显式、无状态访谈；`grill-with-docs` 处理获授权规划中的未决问题；已确认需求不重复访谈。
-- 交互安装菜单支持多选（`1` Codex / `2` Cursor / `3` Claude / `4` MiniMax / `5` WorkBuddy）；仅选择含 Cursor 时询问 project-root。
-- `agents` 支持 `--document-name` 与 `--no-hooks-feature`（Claude 全局规则路径）。
-- `agents` 只更新指导文档，保留原生设置和有效 override；hooks 按受管身份合并并保留外部处理器，原生信任审核由宿主负责。
+- 交互安装菜单支持多选（`1` Codex / `2` Cursor / `3` Claude / `4` MiniMax / `5` WorkBuddy / `6` Antigravity）；仅选择含 Cursor 时询问 project-root。
+- `agents` 支持 `--document-name`、`--antigravity-rule` 与 `--no-hooks-feature`。
+- `agents` 只更新指导文档管理块（Antigravity 为独立规则文件），保留原生设置、块外自定义规则和有效 override；hooks 按受管身份合并并保留外部处理器，原生信任审核由宿主负责。
 
 ### 修复
 

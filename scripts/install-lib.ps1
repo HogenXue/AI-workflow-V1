@@ -1,4 +1,4 @@
-# Shared helpers for interactive / merge installers (PowerShell port of install-lib.sh).
+﻿# Shared helpers for interactive / merge installers (PowerShell port of install-lib.sh).
 # Requires PowerShell 7+ (pwsh). Dot-source: . "$PSScriptRoot/install-lib.ps1"
 
 Set-StrictMode -Version Latest
@@ -548,16 +548,53 @@ function Install-LibRollbackTarget {
     return $true
 }
 
+function Resolve-InstallLibPython {
+    param([string]$RequireModule = '')
+    if (-not [string]::IsNullOrEmpty($env:AI_WORKFLOW_PYTHON)) {
+        return $env:AI_WORKFLOW_PYTHON
+    }
+    $libRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
+    $candidates = [System.Collections.Generic.List[string]]::new()
+    foreach ($name in @('python', 'python3')) {
+        $cmd = Get-Command $name -ErrorAction SilentlyContinue |
+            Where-Object { $_.CommandType -ne 'Alias' } |
+            Select-Object -First 1
+        if ($null -ne $cmd -and -not [string]::IsNullOrEmpty($cmd.Source)) {
+            $candidates.Add($cmd.Source)
+        }
+    }
+    $venvRoots = [System.Collections.Generic.List[string]]::new()
+    if (-not [string]::IsNullOrEmpty($env:VIRTUAL_ENV)) { $venvRoots.Add($env:VIRTUAL_ENV) }
+    $venvRoots.Add((Join-Path $libRoot '.venv'))
+    $venvRoots.Add((Join-Path $ExecutionContext.SessionState.Path.CurrentFileSystemLocation.Path '.venv'))
+    foreach ($venvRoot in $venvRoots) {
+        foreach ($venvRel in @('Scripts/python.exe', 'bin/python3', 'bin/python')) {
+            $venvPath = Join-Path $venvRoot $venvRel
+            if (Test-Path -LiteralPath $venvPath -PathType Leaf) {
+                $candidates.Add($venvPath)
+            }
+        }
+    }
+    if (-not [string]::IsNullOrEmpty($RequireModule)) {
+        foreach ($cand in $candidates) {
+            & $cand -c "import $RequireModule" 2>$null | Out-Null
+            if ($LASTEXITCODE -eq 0) {
+                return $cand
+            }
+        }
+    }
+    if ($candidates.Count -gt 0) {
+        return $candidates[0]
+    }
+    return $null
+}
+
 # Shared ownership path semantics with Bash; the helper performs no writes.
 function Get-InstallLibSkillLockPath {
     param([Parameter(Mandatory)][string]$Target)
-    $pythonCommand = $null
-    foreach ($name in @('python', 'python3')) {
-        $pythonCommand = Get-Command $name -ErrorAction SilentlyContinue | Where-Object { $_.CommandType -ne 'Alias' } | Select-Object -First 1
-        if ($pythonCommand) { break }
-    }
+    $pythonCommand = Resolve-InstallLibPython
     if (-not $pythonCommand) { throw 'ERROR: Python 3.10+ is required for Skill ownership' }
-    $resolved = & $pythonCommand.Source (Join-Path $PSScriptRoot 'lib/adopt_skill_lock.py') --resolve-for $Target --cwd $ExecutionContext.SessionState.Path.CurrentFileSystemLocation.Path
+    $resolved = & $pythonCommand (Join-Path $PSScriptRoot 'lib/adopt_skill_lock.py') --resolve-for $Target --cwd $ExecutionContext.SessionState.Path.CurrentFileSystemLocation.Path
     if ($LASTEXITCODE -ne 0) { throw 'ERROR: could not resolve Skill ownership lock' }
     return [string]$resolved
 }

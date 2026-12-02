@@ -1,0 +1,3 @@
+{"file": ".trellis/spec/scripts/index.md", "reason": "Quality check list for installer scripts and templates"}
+{"file": ".trellis/spec/scripts/installer-contracts.md", "reason": "Contract regression verification for Bash and PowerShell ports"}
+{"file": ".trellis/spec/decisions/codex-instruction-skill-boundaries.md", "reason": "Verify instruction scope and managed block boundaries"}

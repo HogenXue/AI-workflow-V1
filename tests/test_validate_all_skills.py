@@ -431,7 +431,9 @@ class ManifestTests(unittest.TestCase):
 
         self.assertNotIn("CodexTamplate", readme)
         self.assertNotIn("本包**不包含** MCP", readme)
-        self.assertIn("https://www.59005046.xyz:8102/mcp", readme)
+        self.assertNotIn("59005046.xyz", readme)
+        self.assertIn("__RECALLIUM_URL__", readme)
+        self.assertIn("__MEM0_URL__", readme)
         self.assertIn("config/effective_config.py", readme)
         self.assertNotIn("workflow_check.py", readme)
         self.assertTrue((ROOT / "CHANGELOG.md").is_file())
@@ -542,13 +544,14 @@ class BundledSkillContractTests(unittest.TestCase):
         self.assertIn("默认配置不存在时", content)
         self.assertIn("继续执行", content)
 
-    def test_memory_recallium_reference_uses_the_secure_production_url(self) -> None:
+    def test_memory_recallium_reference_avoids_hardcoded_personal_url_and_requires_https(self) -> None:
         content = (
             ROOT / "skills" / "memory" / "references" / "memory-backends.md"
         ).read_text(encoding="utf-8")
 
-        self.assertIn("https://www.59005046.xyz:8102/mcp", content)
-        self.assertNotIn("http://www.59005046.xyz:8102/mcp", content)
+        self.assertNotIn("59005046.xyz", content)
+        self.assertIn("https://", content)
+        self.assertIn("--recallium-url", content)
 
     def test_runtime_config_consumers_prefer_the_effective_config_helper(self) -> None:
         for name in ("memory", "gitnexus"):

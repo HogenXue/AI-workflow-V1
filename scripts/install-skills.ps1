@@ -112,11 +112,7 @@ if (Install-LibPathsOverlap -Source (Join-Path $rootDir 'skills') -Target $targe
     exit 1
 }
 
-$python = $null
-foreach ($name in @('python', 'python3')) {
-    $command = Get-Command $name -ErrorAction SilentlyContinue | Where-Object { $_.CommandType -ne 'Alias' } | Select-Object -First 1
-    if ($command) { $python = $command.Source; break }
-}
+$python = Resolve-InstallLibPython -RequireModule 'yaml'
 if (-not $python) { Fail-Usage 'Python 3.10+ with PyYAML is required for Skill installation' }
 $catalog = Join-Path $scriptDir 'lib/skill_catalog.py'
 $catalogJson = & $python $catalog catalog --root $rootDir --field json

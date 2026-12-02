@@ -240,8 +240,11 @@ class BashWizardTests(WizardHarness, unittest.TestCase):
             capture_output=True, env=self.env, cwd=ROOT, timeout=30, check=False,
         )
         self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8"))
-        self.assertEqual((target / "CLAUDE.md").read_bytes(),
-                         (ROOT / "agents" / "AGENTS.global.md").read_bytes())
+        from scripts.lib.render_agents_doc import build_managed_block
+        self.assertEqual(
+            (target / "CLAUDE.md").read_text(encoding="utf-8"),
+            build_managed_block((ROOT / "agents" / "AGENTS.global.md").read_text(encoding="utf-8")),
+        )
         self.assertFalse((target / "config.toml").exists())
 
     def test_real_cursor_installer_generates_canonical_rule_body(self) -> None:

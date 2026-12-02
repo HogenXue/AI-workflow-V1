@@ -1,13 +1,18 @@
+import os
 import re
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
+from scripts.lib.render_agents_doc import build_managed_block
+
 
 ROOT = Path(__file__).resolve().parents[1]
+EXPECTED_MANAGED = build_managed_block((ROOT / "agents/AGENTS.global.md").read_text(encoding="utf-8"))
 
 
+@unittest.skipIf(os.name == "nt", "Bash installer tests run on POSIX CI")
 class TrellisInstallTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -50,7 +55,7 @@ class TrellisInstallTests(unittest.TestCase):
         config.write_text(original)
         result = self.run_install("--apply")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(target.read_bytes(), (ROOT / "agents/AGENTS.global.md").read_bytes())
+        self.assertEqual(target.read_text(encoding="utf-8"), EXPECTED_MANAGED + "\nexisting instructions\n")
         self.assertEqual(config.read_text(), original)
         backups = list(self.backup_dir.glob("AGENTS.md.*.bak"))
         self.assertEqual(len(backups), 1)
@@ -76,7 +81,7 @@ class TrellisInstallTests(unittest.TestCase):
         result = self.run_install("--apply")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(sentinel.read_text(), "unrelated")
-        self.assertEqual((self.codex_home / "AGENTS.md").read_bytes(), (ROOT / "agents/AGENTS.global.md").read_bytes())
+        self.assertEqual((self.codex_home / "AGENTS.md").read_text(encoding="utf-8"), EXPECTED_MANAGED)
 
     def test_agents_install_preserves_symlinked_config(self) -> None:
         self.codex_home.mkdir()
@@ -147,7 +152,7 @@ class TrellisInstallTests(unittest.TestCase):
         result = subprocess.run(["bash", str(ROOT / "scripts/install.sh"), "agents", "--apply", "--agents-home", str(self.codex_home)], text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(config.read_text(), "sentinel = true\n")
-        self.assertEqual((self.codex_home / "AGENTS.md").read_bytes(), (ROOT / "agents/AGENTS.global.md").read_bytes())
+        self.assertEqual((self.codex_home / "AGENTS.md").read_text(encoding="utf-8"), EXPECTED_MANAGED)
 
     def test_repeated_apply_keeps_unique_timestamped_backups(self) -> None:
         self.codex_home.mkdir()
@@ -169,6 +174,7 @@ class TrellisInstallTests(unittest.TestCase):
         )
 
 
+@unittest.skipIf(os.name == "nt", "Bash installer tests run on POSIX CI")
 class TrellisConfigCheckTests(unittest.TestCase):
     def test_check_lists_only_mcp_names(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:

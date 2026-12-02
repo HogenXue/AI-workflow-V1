@@ -53,7 +53,7 @@ cd AI-workflow-V1
 
 ### macOS / Linux（bash）
 
-安装统一入口：`scripts/install.sh <deps|skills|audit-skills|graphify|agents|config|codex-merge|cursor-merge|claude-merge|minimax-merge|workbuddy-merge|antigravity-merge>`。TTY 下无参数运行进入交互向导（多选编号：`1` Codex、`2` Cursor、`3` Claude、`4` MiniMax Code、`5` WorkBuddy、`6` Antigravity，如 `1 3` / `4 5 6`）；非 TTY 无参数则打印用法并以 exit 2 退出。交互向导会按宿主逐项检测已有的 URL 型 MCP：显示当前 URL，并默认沿用；只有用户明确选择替换时才写入模板 URL 或显式指定的 Mem0 URL。Codex hooks 与 MCP 安装到用户级 `~/.codex`；Claude MCP 合并到用户级 `~/.claude.json`，全局规则写入 `~/.claude/CLAUDE.md`；两者都不需要项目路径。Cursor 的项目级 hooks/rules **必须显式选择** `--project-root`（或在交互菜单中选择，且仅当选中 Cursor）；**不会**静默使用当前 Git 根。每个组件独立预览、写入和备份；`agents --apply` 只更新全局指导文档，保留 `config.toml`、显式禁用 hooks 的设置和已有 override。Codex 的新/变化 hook 需要在原生 `/hooks` 中审核信任；安装文件不等于宿主已启用。`--no-hooks-feature` 保留为兼容参数。
+安装统一入口：`scripts/install.sh <deps|skills|audit-skills|graphify|agents|config|codex-merge|cursor-merge|claude-merge|minimax-merge|workbuddy-merge|antigravity-merge>`。TTY 下无参数运行进入交互向导（多选编号：`1` Codex、`2` Cursor、`3` Claude、`4` MiniMax Code、`5` WorkBuddy、`6` Antigravity，如 `1 3` / `4 5 6`）；非 TTY 无参数则打印用法并以 exit 2 退出。交互向导会按宿主逐项检测已有的 URL 型 MCP：显示当前 URL，并默认沿用；只有用户明确选择替换时才写入显式提供的 `--recallium-url` / `--mem0-url` 或交互输入的地址。Codex hooks 与 MCP 安装到用户级 `~/.codex`；Claude MCP 通过共享 JSON 驱动合并到用户级 `~/.claude.json`，全局规则写入 `~/.claude/CLAUDE.md`；两者都不需要项目路径。Cursor 的项目级 hooks/rules **必须显式选择** `--project-root`（或在交互菜单中选择，且仅当选中 Cursor）；**不会**静默使用当前 Git 根。每个组件独立预览、写入和备份；`agents --apply` 对 `AGENTS.md` / `CLAUDE.md` / `CODEBUDDY.md` 使用 `<!-- AI-WORKFLOW:START -->` / `<!-- AI-WORKFLOW:END -->` 管理块局部更新，保留块外用户自定义规则、保留 `config.toml` 与显式禁用 hooks 的设置及已有 override；内容无变更时不生成多余 `.bak`。Codex 的新/变化 hook 需要在原生 `/hooks` 中审核信任；安装文件不等于宿主已启用。`--no-hooks-feature` 保留为兼容参数。安装脚本支持通过 `AI_WORKFLOW_PYTHON` 指定解释器，并在系统 `python3` 缺少 PyYAML 时自动回退到仓库 `.venv`。
 
 所有组件在覆盖、删除或迁移现有目标前都会先备份。备份直接写入所选备份目录，命名为 `<原名称>.<UTC 时间戳>.bak`；同一秒内重复执行会追加序号，绝不会覆盖已有备份。目录同样使用 `.bak` 后缀并保留完整内容。备份失败时当前组件立即停止，原目标保持不变。自定义 `--backup-dir` 不能等于正被备份的目标或位于其内部。
 
@@ -326,7 +326,7 @@ bash scripts/install.sh config --copy --replace --target ~/.agents/config
 | `graphify`     | 支持 `--dry-run` / `--apply`、`--replace`、`--backup-dir PATH`；只写 `~/.agents/skills/graphify` |
 | `agents`       | 支持 `--dry-run` / `--apply`、`--agents-home PATH`、`--backup-dir PATH`；`--codex-home` 是兼容别名 |
 | `config`       | 支持 `--dry-run`、`--copy` / `--link`、`--replace`、`--target PATH`、`--backup-dir PATH`       |
-| `codex-merge`  | `--mcp-keep` / `--mcp-overwrite`、`--mem0-url`、`--codex-home PATH`、`--replace`；兼容接受但忽略 `--project-root` / `--skip-project` |
+| `codex-merge`  | `--mcp-keep` / `--mcp-overwrite`、`--recallium-url`、`--mem0-url`、`--codex-home PATH`、`--replace`；兼容接受但忽略 `--project-root` / `--skip-project` |
 | `cursor-merge` | 同上，另支持 `--mcp-file`；不修改项目根 `AGENTS.md` |
 
 ## 安装后目录结构
@@ -413,14 +413,13 @@ python3 scripts/validate-all-skills.py
 
 - 存在 `.trellis/` 的项目：Trellis 是唯一工作流。`grill-me` 只在用户显式调用时进行无状态澄清，结束后由 Trellis 把确认结论写回当前 PRD 和既有 `.trellis/spec/`。TDD 用于需要测试证明的行为变化；Diagnosing Bugs、Codebase Design、Resolving Merge Conflicts 只作为当前 task 内的能力，由原生 `trellis-check` 负责质量检查。GitNexus 仅在项目规则明确要求或高影响变更时做影响/范围检查；局部低风险提交使用标准 Git 检查与相关测试。
 - 不存在 `.trellis/` 的项目：继续使用该项目既有的实施工作流。
-- 迁移工具默认仅预览；执行 `agents --apply` 时只会增量启用 `~/.codex/config.toml` 的 `[features].hooks`，不会覆盖 MCP、插件或其他配置。
+- 迁移工具默认仅预览；执行 `agents --apply` 时只更新全局指导文档中的 `AI-WORKFLOW` 管理块（Antigravity 为独立规则文件 `rules/ai-workflow-global.md`），保留块外用户自定义规则、`config.toml` 与原生 hook 设置，不会覆盖 MCP、插件或其他配置。
 
 ## MCP 与外部依赖
 
 本包包含 Codex TOML 与 Cursor/Claude/MiniMax Code/WorkBuddy/Antigravity JSON 的 MCP 合并模板；安装器按宿主格式增量合并，不会
-把一套格式复制到另一宿主。Claude 只改 `~/.claude.json` 的 `mcpServers`，保留其它用户状态字段。
-Recallium 模板使用 `https://www.59005046.xyz:8102/mcp`。Codex、Cursor、Claude、MiniMax Code 和 WorkBuddy 的 Mem0 模板也使用该值。
-`--mem0-url URL` 可以单独指定 Mem0 地址。Antigravity 的 Mem0 由该参数或向导中输入的地址启用。
+把一套格式复制到另一宿主。Claude 与 MiniMax Code / WorkBuddy / Antigravity 共用 JSON MCP 合并驱动，只改 `~/.claude.json` 的 `mcpServers`，保留其它用户状态字段；MCP 备份按需执行，仅在实际发生变更（`UPDATED`）时生成时间戳 `.bak`，`UNCHANGED` 不产生冗余备份。
+所有六个宿主的 Recallium 与 Mem0 模板均采用显式占位（`__RECALLIUM_URL__` / `__MEM0_URL__`），不硬编码私人服务地址；首次安装可通过 `--recallium-url URL`、`--mem0-url URL`（例如 `https://recallium.example.com/mcp`）或在 TTY 向导中按提示输入启用，未提供时自动跳过。
 
 TTY 一键安装会分别读取所选宿主的现有 MCP 配置。对本包管理且已有 URL 的 MCP，
 安装器逐项询问沿用或替换，直接回车默认沿用。
